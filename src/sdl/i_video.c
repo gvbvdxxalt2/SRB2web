@@ -1478,7 +1478,7 @@ static void Web_BindCanvasForMode(boolean use_opengl, int w, int h)
 
     if (selector)
     {
-        SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR, selector);
+        SDL_SetHint("SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR", selector);
         free(selector);
     }
 }
