@@ -5422,7 +5422,16 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
   const EGL_BAD_MATCH = 12297;
   const EGL_CONTEXT_CLIENT_VERSION = 12440;
   const EGL_NO_CONTEXT = 0;
+  const GL_ARRAY_BUFFER = 34962;
+  const GL_ARRAY_BUFFER_BINDING = 34964;
+  const GL_DYNAMIC_DRAW = 35048;
+  const GL_ELEMENT_ARRAY_BUFFER = 34963;
+  const GL_ELEMENT_ARRAY_BUFFER_BINDING = 34965;
   const GL_INVALID_OPERATION = 1282;
+  const GL_MAX_TEMP_BUFFER_SIZE = 2097152;
+  const GL_MAX_VERTEX_ATTRIBS = 34921;
+  const GL_NUM_TEMP_VERTEX_BUFFERS_PER_SIZE = 64;
+  const GL_STATIC_DRAW = 35044;
   var GLctx;
   var getEmscriptenSupportedExtensions = (ctx) => {
       // Restrict the list of advertised extensions to those that we actually
@@ -5461,6 +5470,16 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
       // .getSupportedExtensions() can return null if context is lost, so coerce to empty array.
       return ctx.getSupportedExtensions()?.filter(ext => supportedExtensions.includes(ext)) ?? [];
     };
+  var registerPreMainLoop = (f) => {
+      // Does nothing unless $MainLoop is included/used.
+      typeof MainLoop !== 'undefined' && MainLoop.preMainLoop.push(f);
+    };
+  var webglBufferSubData = (target, offset, size, data, src = HEAPU8) => {
+      if (true) {
+        size && GLctx.bufferSubData(target, offset, src, data, size);
+        return;
+      }
+    };
   var webgl_enable_EXT_clip_control = (ctx) =>
       !!(ctx.extClipControl = ctx.getExtension('EXT_clip_control'));
   var webgl_enable_EXT_polygon_offset_clamp = (ctx) =>
@@ -5480,6 +5499,8 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
   var GL = {
   counter:1,
   buffers:[],
+  mappedBuffers:{
+  },
   programs:[],
   framebuffers:[],
   renderbuffers:[],
@@ -5493,6 +5514,8 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
   samplers:[],
   transformFeedbacks:[],
   syncs:[],
+  byteSizeByTypeRoot:5120,
+  byteSizeByType:[1,1,2,2,4,4,4,2,3,4,8],
   stringCache:{
   },
   stringiCache:{
@@ -5508,6 +5531,11 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
         var ret = GL.counter++;
         for (var i = table.length; i < ret; i++) {
           table[i] = null;
+        }
+        // Skip over any non-null elements that might have been created by
+        // glBindBuffer.
+        while (table[ret]) {
+          ret = GL.counter++;
         }
         return ret;
       },
@@ -5525,6 +5553,101 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
           HEAP32[(((buffers)+(i*4))>>2)] = id;checkInt32(id);
         }
       },
+  log2ceilLookup:(i) => 32 - Math.clz32(i ? i - 1 : 0),
+  generateTempBuffers:(quads, context) => {
+        var largestIndex = GL.log2ceilLookup(GL_MAX_TEMP_BUFFER_SIZE);
+        context.tempVertexBufferCounters1 = [];
+        context.tempVertexBufferCounters2 = [];
+        context.tempVertexBufferCounters1.length = context.tempVertexBufferCounters2.length = largestIndex+1;
+        context.tempVertexBuffers1 = [];
+        context.tempVertexBuffers2 = [];
+        context.tempVertexBuffers1.length = context.tempVertexBuffers2.length = largestIndex+1;
+        context.tempIndexBuffers = [];
+        context.tempIndexBuffers.length = largestIndex+1;
+        for (var i = 0; i <= largestIndex; ++i) {
+          context.tempIndexBuffers[i] = null; // Created on-demand
+          context.tempVertexBufferCounters1[i] = context.tempVertexBufferCounters2[i] = 0;
+          var ringbufferLength = GL_NUM_TEMP_VERTEX_BUFFERS_PER_SIZE;
+          context.tempVertexBuffers1[i] = [];
+          context.tempVertexBuffers2[i] = [];
+          var ringbuffer1 = context.tempVertexBuffers1[i];
+          var ringbuffer2 = context.tempVertexBuffers2[i];
+          ringbuffer1.length = ringbuffer2.length = ringbufferLength;
+          for (var j = 0; j < ringbufferLength; ++j) {
+            ringbuffer1[j] = ringbuffer2[j] = null; // Created on-demand
+          }
+        }
+  
+        if (quads) {
+          // GL_QUAD indexes can be precalculated
+          context.tempQuadIndexBuffer = GLctx.createBuffer();
+          context.GLctx.bindBuffer(GL_ELEMENT_ARRAY_BUFFER, context.tempQuadIndexBuffer);
+          var numIndexes = GL_MAX_TEMP_BUFFER_SIZE >> 1;
+          var quadIndexes = new Uint16Array(numIndexes);
+          var i = 0, v = 0;
+          while (1) {
+            quadIndexes[i++] = v;
+            if (i >= numIndexes) break;
+            quadIndexes[i++] = v+1;
+            if (i >= numIndexes) break;
+            quadIndexes[i++] = v+2;
+            if (i >= numIndexes) break;
+            quadIndexes[i++] = v;
+            if (i >= numIndexes) break;
+            quadIndexes[i++] = v+2;
+            if (i >= numIndexes) break;
+            quadIndexes[i++] = v+3;
+            if (i >= numIndexes) break;
+            v += 4;
+          }
+          context.GLctx.bufferData(GL_ELEMENT_ARRAY_BUFFER, quadIndexes, GL_STATIC_DRAW);
+          context.GLctx.bindBuffer(GL_ELEMENT_ARRAY_BUFFER, null);
+        }
+      },
+  getTempVertexBuffer:(sizeBytes) => {
+        var idx = GL.log2ceilLookup(sizeBytes);
+        var ringbuffer = GL.currentContext.tempVertexBuffers1[idx];
+        var nextFreeBufferIndex = GL.currentContext.tempVertexBufferCounters1[idx];
+        GL.currentContext.tempVertexBufferCounters1[idx] = (GL.currentContext.tempVertexBufferCounters1[idx]+1) & (GL_NUM_TEMP_VERTEX_BUFFERS_PER_SIZE-1);
+        var vbo = ringbuffer[nextFreeBufferIndex];
+        if (vbo) {
+          return vbo;
+        }
+        var prevVBO = GLctx.getParameter(GL_ARRAY_BUFFER_BINDING);
+        ringbuffer[nextFreeBufferIndex] = GLctx.createBuffer();
+        GLctx.bindBuffer(GL_ARRAY_BUFFER, ringbuffer[nextFreeBufferIndex]);
+        GLctx.bufferData(GL_ARRAY_BUFFER, 1 << idx, GL_DYNAMIC_DRAW);
+        GLctx.bindBuffer(GL_ARRAY_BUFFER, prevVBO);
+        return ringbuffer[nextFreeBufferIndex];
+      },
+  getTempIndexBuffer:(sizeBytes) => {
+        var idx = GL.log2ceilLookup(sizeBytes);
+        var ibo = GL.currentContext.tempIndexBuffers[idx];
+        if (ibo) {
+          return ibo;
+        }
+        var prevIBO = GLctx.getParameter(GL_ELEMENT_ARRAY_BUFFER_BINDING);
+        GL.currentContext.tempIndexBuffers[idx] = GLctx.createBuffer();
+        GLctx.bindBuffer(GL_ELEMENT_ARRAY_BUFFER, GL.currentContext.tempIndexBuffers[idx]);
+        GLctx.bufferData(GL_ELEMENT_ARRAY_BUFFER, 1 << idx, GL_DYNAMIC_DRAW);
+        GLctx.bindBuffer(GL_ELEMENT_ARRAY_BUFFER, prevIBO);
+        return GL.currentContext.tempIndexBuffers[idx];
+      },
+  newRenderingFrameStarted:() => {
+        if (!GL.currentContext) {
+          return;
+        }
+        var vb = GL.currentContext.tempVertexBuffers1;
+        GL.currentContext.tempVertexBuffers1 = GL.currentContext.tempVertexBuffers2;
+        GL.currentContext.tempVertexBuffers2 = vb;
+        vb = GL.currentContext.tempVertexBufferCounters1;
+        GL.currentContext.tempVertexBufferCounters1 = GL.currentContext.tempVertexBufferCounters2;
+        GL.currentContext.tempVertexBufferCounters2 = vb;
+        var largestIndex = GL.log2ceilLookup(GL_MAX_TEMP_BUFFER_SIZE);
+        for (var i = 0; i <= largestIndex; ++i) {
+          GL.currentContext.tempVertexBufferCounters1[i] = 0;
+        }
+      },
   getSource:(shader, count, string, length) => {
         var source = '';
         for (var i = 0; i < count; ++i) {
@@ -5532,6 +5655,38 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
           source += UTF8ToString(HEAPU32[(((string)+(i*4))>>2)], len);
         }
         return source;
+      },
+  calcBufLength:(size, type, stride, count) => {
+        if (stride > 0) {
+          return count * stride;  // XXXvlad this is not exactly correct I don't think
+        }
+        var typeSize = GL.byteSizeByType[type - GL.byteSizeByTypeRoot];
+        return size * typeSize * count;
+      },
+  preDrawHandleClientVertexAttribBindings:(count) => {
+        GL.resetBufferBinding = false;
+  
+        // TODO: initial pass to detect ranges we need to upload, might not need
+        // an upload per attrib
+        for (var i = 0; i < GL.currentContext.maxVertexAttribs; ++i) {
+          var cb = GL.currentContext.clientBuffers[i];
+          if (!cb.clientside || !cb.enabled) continue;
+  
+          assert(count || !GLctx.currentElementArrayBufferBinding, 'must use array buffers when using element buffer');
+  
+          GL.resetBufferBinding = true;
+  
+          var size = GL.calcBufLength(cb.size, cb.type, cb.stride, count);
+          var buf = GL.getTempVertexBuffer(size);
+          GLctx.bindBuffer(GL_ARRAY_BUFFER, buf);
+          webglBufferSubData(GL_ARRAY_BUFFER, 0, size, cb.ptr);
+          cb.vertexAttribPointerAdaptor.call(GLctx, i, cb.size, cb.type, cb.normalized, cb.stride, 0);
+        }
+      },
+  postDrawHandleClientVertexAttribBindings:() => {
+        if (GL.resetBufferBinding) {
+          GLctx.bindBuffer(GL_ARRAY_BUFFER, GL.buffers[GLctx.currentArrayBufferBinding]);
+        }
       },
   createContext:(/** @type {HTMLCanvasElement} */ canvas, webGLContextAttributes) => {
   
@@ -5580,6 +5735,23 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
         if (typeof webGLContextAttributes.enableExtensionsByDefault === 'undefined' || webGLContextAttributes.enableExtensionsByDefault) {
           GL.initExtensions(context);
         }
+  
+        context.maxVertexAttribs = context.GLctx.getParameter(GL_MAX_VERTEX_ATTRIBS);
+        context.clientBuffers = [];
+        for (var i = 0; i < context.maxVertexAttribs; i++) {
+          context.clientBuffers[i] = {
+            enabled: false,
+            clientside: false,
+            size: 0,
+            type: 0,
+            normalized: 0,
+            stride: 0,
+            ptr: 0,
+            vertexAttribPointerAdaptor: null,
+          };
+        }
+  
+        GL.generateTempBuffers(false, context);
   
         return handle;
       },
@@ -6808,6 +6980,19 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
   const GL_PIXEL_PACK_BUFFER = 35051;
   const GL_PIXEL_UNPACK_BUFFER = 35052;
   var _emscripten_glBindBuffer = (target, buffer) => {
+      // Calling glBindBuffer with an unknown buffer will implicitly create a
+      // new one.  Here we bypass `GL.counter` and directly using the ID passed
+      // in.
+      if (buffer && !GL.buffers[buffer]) {
+        var b = GLctx.createBuffer();
+        b.name = buffer;
+        GL.buffers[buffer] = b;
+      }
+      if (target == GL_ARRAY_BUFFER) {
+        GLctx.currentArrayBufferBinding = buffer;
+      } else if (target == GL_ELEMENT_ARRAY_BUFFER) {
+        GLctx.currentElementArrayBufferBinding = buffer;
+      }
   
       if (target == GL_PIXEL_PACK_BUFFER) {
         // In WebGL 2 glReadPixels entry point, we need to use a different WebGL 2
@@ -6851,6 +7036,8 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
     };
   var _emscripten_glBindVertexArray = (vao) => {
       GLctx.bindVertexArray(GL.vaos[vao]);
+      var ibo = GLctx.getParameter(GL_ELEMENT_ARRAY_BUFFER_BINDING);
+      GLctx.currentElementArrayBufferBinding = ibo ? (ibo.name | 0) : 0;
     };
 
   var _emscripten_glBlendColor = (x0, x1, x2, x3) => GLctx.blendColor(x0, x1, x2, x3);
@@ -6871,12 +7058,6 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
         } else {
           GLctx.bufferData(target, size, usage);
         }
-        return;
-      }
-    };
-  var webglBufferSubData = (target, offset, size, data, src = HEAPU8) => {
-      if (true) {
-        size && GLctx.bufferSubData(target, offset, src, data, size);
         return;
       }
     };
@@ -6993,6 +7174,8 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
         buffer.name = 0;
         GL.buffers[id] = null;
   
+        if (id == GLctx.currentArrayBufferBinding) GLctx.currentArrayBufferBinding = 0;
+        if (id == GLctx.currentElementArrayBufferBinding) GLctx.currentElementArrayBufferBinding = 0;
         if (id == GLctx.currentPixelPackBufferBinding) GLctx.currentPixelPackBufferBinding = 0;
         if (id == GLctx.currentPixelUnpackBufferBinding) GLctx.currentPixelUnpackBufferBinding = 0;
       }
@@ -7122,12 +7305,17 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
     };
   var _emscripten_glDisable = (x0) => GLctx.disable(x0);
   var _emscripten_glDisableVertexAttribArray = (index) => {
+      var cb = GL.currentContext.clientBuffers[index];
+      cb.enabled = false;
       GLctx.disableVertexAttribArray(index);
     };
   var _emscripten_glDrawArrays = (mode, first, count) => {
+      // bind any client-side buffers
+      GL.preDrawHandleClientVertexAttribBindings(first + count);
   
       GLctx.drawArrays(mode, first, count);
   
+      GL.postDrawHandleClientVertexAttribBindings();
     };
   var _emscripten_glDrawArraysInstanced = (mode, first, count, primcount) => {
       GLctx.drawArraysInstanced(mode, first, count, primcount);
@@ -7148,10 +7336,53 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
     };
 
 
+  const GL_UNSIGNED_BYTE = 5121;
+  const GL_UNSIGNED_INT = 5125;
+  const GL_UNSIGNED_SHORT = 5123;
   var _emscripten_glDrawElements = (mode, count, type, indices) => {
+      var buf;
+      var vertexes = 0;
+      if (!GLctx.currentElementArrayBufferBinding) {
+        var size = GL.calcBufLength(1, type, 0, count);
+        buf = GL.getTempIndexBuffer(size);
+        GLctx.bindBuffer(GL_ELEMENT_ARRAY_BUFFER, buf);
+        webglBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, size, indices);
+  
+        // Calculating vertex count if shader's attribute data is on client side
+        if (count > 0) {
+          for (var i = 0; i < GL.currentContext.maxVertexAttribs; ++i) {
+            var cb = GL.currentContext.clientBuffers[i];
+            if (cb.clientside && cb.enabled) {
+              let arrayClass;
+              switch(type) {
+                case GL_UNSIGNED_BYTE: arrayClass = Uint8Array; break;
+                case GL_UNSIGNED_SHORT: arrayClass = Uint16Array; break;
+                case GL_UNSIGNED_INT: arrayClass = Uint32Array; break;
+                default:
+                  GL.recordError(GL_INVALID_OPERATION);
+                  return;
+              }
+  
+              vertexes = new arrayClass(HEAPU8.buffer, indices, count).reduce((max, current) => Math.max(max, current)) + 1;
+              break;
+            }
+          }
+        }
+  
+        // the index is now 0
+        indices = 0;
+      }
+  
+      // bind any client-side buffers
+      GL.preDrawHandleClientVertexAttribBindings(vertexes);
   
       GLctx.drawElements(mode, count, type, indices);
   
+      GL.postDrawHandleClientVertexAttribBindings();
+  
+      if (!GLctx.currentElementArrayBufferBinding) {
+        GLctx.bindBuffer(GL_ELEMENT_ARRAY_BUFFER, null);
+      }
     };
   var _emscripten_glDrawElementsInstanced = (mode, count, type, indices, primcount) => {
       GLctx.drawElementsInstanced(mode, count, type, indices, primcount);
@@ -7169,6 +7400,8 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
     };
   var _emscripten_glEnable = (x0) => GLctx.enable(x0);
   var _emscripten_glEnableVertexAttribArray = (index) => {
+      var cb = GL.currentContext.clientBuffers[index];
+      cb.enabled = true;
       GLctx.enableVertexAttribArray(index);
     };
   var _emscripten_glEndQuery = (x0) => GLctx.endQuery(x0);
@@ -7188,6 +7421,78 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
     };
   var _emscripten_glFinish = () => GLctx.finish();
   var _emscripten_glFlush = () => GLctx.flush();
+  const GL_INVALID_ENUM = 1280;
+  const GL_MAP_FLUSH_EXPLICIT_BIT = 16;
+  const GL_COPY_READ_BUFFER = 36662;
+  const GL_COPY_READ_BUFFER_BINDING = 36662;
+  const GL_COPY_WRITE_BUFFER = 36663;
+  const GL_COPY_WRITE_BUFFER_BINDING = 36663;
+  const GL_PIXEL_PACK_BUFFER_BINDING = 35053;
+  const GL_PIXEL_UNPACK_BUFFER_BINDING = 35055;
+  const GL_TRANSFORM_FEEDBACK_BUFFER = 35982;
+  const GL_TRANSFORM_FEEDBACK_BUFFER_BINDING = 35983;
+  const GL_UNIFORM_BUFFER = 35345;
+  const GL_UNIFORM_BUFFER_BINDING = 35368;
+  var emscriptenWebGLGetBufferBinding = (target) => {
+      switch (target) {
+        case GL_ARRAY_BUFFER: target = GL_ARRAY_BUFFER_BINDING; break;
+        case GL_ELEMENT_ARRAY_BUFFER: target = GL_ELEMENT_ARRAY_BUFFER_BINDING; break;
+        case GL_PIXEL_PACK_BUFFER: target = GL_PIXEL_PACK_BUFFER_BINDING; break;
+        case GL_PIXEL_UNPACK_BUFFER: target = GL_PIXEL_UNPACK_BUFFER_BINDING; break;
+        case GL_TRANSFORM_FEEDBACK_BUFFER: target = GL_TRANSFORM_FEEDBACK_BUFFER_BINDING; break;
+        case GL_COPY_READ_BUFFER: target = GL_COPY_READ_BUFFER_BINDING; break;
+        case GL_COPY_WRITE_BUFFER: target = GL_COPY_WRITE_BUFFER_BINDING; break;
+        case GL_UNIFORM_BUFFER: target = GL_UNIFORM_BUFFER_BINDING; break;
+        // In default case, fall through and assume passed one of the _BINDING enums directly.
+      }
+      var buffer = GLctx.getParameter(target);
+      if (buffer) return buffer.name|0;
+      else return 0;
+    };
+  const GL_TEXTURE_BUFFER = 35882;
+  var emscriptenWebGLValidateMapBufferTarget = (target) => {
+      switch (target) {
+        case GL_ARRAY_BUFFER:
+        case GL_ELEMENT_ARRAY_BUFFER:
+        case GL_COPY_READ_BUFFER:
+        case GL_COPY_WRITE_BUFFER:
+        case GL_PIXEL_PACK_BUFFER:
+        case GL_PIXEL_UNPACK_BUFFER:
+        case GL_TEXTURE_BUFFER:
+        case GL_TRANSFORM_FEEDBACK_BUFFER:
+        case GL_UNIFORM_BUFFER:
+          return true;
+        default:
+          return false;
+      }
+    };
+  var _emscripten_glFlushMappedBufferRange = (target, offset, length) => {
+      if (!emscriptenWebGLValidateMapBufferTarget(target)) {
+        GL.recordError(GL_INVALID_ENUM);
+        err('GL_INVALID_ENUM in glFlushMappedBufferRange');
+        return;
+      }
+  
+      var mapping = GL.mappedBuffers[emscriptenWebGLGetBufferBinding(target)];
+      if (!mapping) {
+        GL.recordError(GL_INVALID_OPERATION);
+        err('buffer was never mapped in glFlushMappedBufferRange');
+        return;
+      }
+  
+      if (!(mapping.access & GL_MAP_FLUSH_EXPLICIT_BIT)) {
+        GL.recordError(GL_INVALID_OPERATION);
+        err('buffer was not mapped with GL_MAP_FLUSH_EXPLICIT_BIT in glFlushMappedBufferRange');
+        return;
+      }
+      if (offset < 0 || length < 0 || offset + length > mapping.length) {
+        GL.recordError(GL_INVALID_VALUE);
+        err('invalid range in glFlushMappedBufferRange');
+        return;
+      }
+  
+      webglBufferSubData(target, mapping.offset, length, mapping.mem + offset);
+    };
   var _emscripten_glFramebufferRenderbuffer = (target, attachment, renderbuffertarget, renderbuffer) => {
       GLctx.framebufferRenderbuffer(target, attachment, renderbuffertarget,
                                          GL.renderbuffers[renderbuffer]);
@@ -7345,22 +7650,15 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
   const EM_FUNC_SIG_PARAM_F = 2;
   const EM_FUNC_SIG_PARAM_I = 0;
   const EM_FUNC_SIG_PARAM_J = 1;
-  const GL_ARRAY_BUFFER_BINDING = 34964;
   const GL_COMPRESSED_TEXTURE_FORMATS = 34467;
-  const GL_COPY_READ_BUFFER_BINDING = 36662;
-  const GL_COPY_WRITE_BUFFER_BINDING = 36663;
   const GL_CURRENT_PROGRAM = 35725;
-  const GL_ELEMENT_ARRAY_BUFFER_BINDING = 34965;
   const GL_FRAMEBUFFER_BINDING = 36006;
-  const GL_INVALID_ENUM = 1280;
   const GL_MAJOR_VERSION = 33307;
   const GL_MINOR_VERSION = 33308;
   const GL_NUM_COMPRESSED_TEXTURE_FORMATS = 34466;
   const GL_NUM_EXTENSIONS = 33309;
   const GL_NUM_PROGRAM_BINARY_FORMATS = 34814;
   const GL_NUM_SHADER_BINARY_FORMATS = 36345;
-  const GL_PIXEL_PACK_BUFFER_BINDING = 35053;
-  const GL_PIXEL_UNPACK_BUFFER_BINDING = 35055;
   const GL_READ_FRAMEBUFFER_BINDING = 36010;
   const GL_RENDERBUFFER_BINDING = 36007;
   const GL_SAMPLER_BINDING = 35097;
@@ -7371,8 +7669,6 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
   const GL_TEXTURE_BINDING_3D = 32874;
   const GL_TEXTURE_BINDING_CUBE_MAP = 34068;
   const GL_TRANSFORM_FEEDBACK_BINDING = 36389;
-  const GL_TRANSFORM_FEEDBACK_BUFFER_BINDING = 35983;
-  const GL_UNIFORM_BUFFER_BINDING = 35368;
   const GL_VERTEX_ARRAY_BINDING = 34229;
   var webglGetExtensions = () => {
       var exts = getEmscriptenSupportedExtensions(GLctx);
@@ -7546,6 +7842,20 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
         return;
       }
       HEAP32[((data)>>2)] = GLctx.getBufferParameter(target, value);checkInt32(GLctx.getBufferParameter(target, value));
+    };
+  const GL_BUFFER_MAP_POINTER = 35005;
+  var _emscripten_glGetBufferPointerv = (target, pname, params) => {
+      if (pname == GL_BUFFER_MAP_POINTER) {
+        var ptr = 0;
+        var mappedBuffer = GL.mappedBuffers[emscriptenWebGLGetBufferBinding(target)];
+        if (mappedBuffer) {
+          ptr = mappedBuffer.mem;
+        }
+        HEAP32[((params)>>2)] = ptr;checkInt32(ptr);
+      } else {
+        GL.recordError(GL_INVALID_ENUM);
+        err('GL_INVALID_ENUM in glGetBufferPointerv');
+      }
     };
   const GL_NO_ERROR = 0;
   var _emscripten_glGetError = () => {
@@ -8166,6 +8476,9 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
         GL.recordError(GL_INVALID_VALUE);
         return;
       }
+      if (GL.currentContext.clientBuffers[index].enabled) {
+        err('glGetVertexAttrib*v on client-side array: not supported, bad data returned');
+      }
       var data = GLctx.getVertexAttrib(index, pname);
       if (pname == GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING) {
         HEAP32[((params)>>2)] = data && data["name"];checkInt32(data && data["name"]);
@@ -8198,6 +8511,9 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
         // null, issue a GL error to notify user about it.
         GL.recordError(GL_INVALID_VALUE);
         return;
+      }
+      if (GL.currentContext.clientBuffers[index].enabled) {
+        err('glGetVertexAttribPointer on client-side array: not supported, bad data returned');
       }
       HEAP32[((pointer)>>2)] = GLctx.getVertexAttribOffset(index, pname);checkInt32(GLctx.getVertexAttribOffset(index, pname));
     };
@@ -8294,6 +8610,43 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
       program.uniformSizeAndIdsByName = {};
   
     };
+  const GL_MAP_INVALIDATE_BUFFER_BIT = 8;
+  const GL_MAP_INVALIDATE_RANGE_BIT = 4;
+  const GL_MAP_READ_BIT = 1;
+  const GL_MAP_UNSYNCHRONIZED_BIT = 32;
+  const GL_MAP_WRITE_BIT = 2;
+  var _emscripten_glMapBufferRange = (target, offset, length, access) => {
+      if ((access & (GL_MAP_READ_BIT | GL_MAP_UNSYNCHRONIZED_BIT)) != 0) {
+        err('glMapBufferRange access does not support MAP_READ or MAP_UNSYNCHRONIZED');
+        return 0;
+      }
+  
+      if ((access & GL_MAP_WRITE_BIT) == 0) {
+        err('glMapBufferRange access must include MAP_WRITE');
+        return 0;
+      }
+  
+      if ((access & (GL_MAP_INVALIDATE_BUFFER_BIT | GL_MAP_INVALIDATE_RANGE_BIT)) == 0) {
+        err('glMapBufferRange access must include INVALIDATE_BUFFER or INVALIDATE_RANGE');
+        return 0;
+      }
+  
+      if (!emscriptenWebGLValidateMapBufferTarget(target)) {
+        GL.recordError(GL_INVALID_ENUM);
+        err('GL_INVALID_ENUM in glMapBufferRange');
+        return 0;
+      }
+  
+      var mem = _malloc(length), binding = emscriptenWebGLGetBufferBinding(target);
+      if (!mem) return 0;
+  
+      binding = GL.mappedBuffers[binding] ??= {};
+      binding.offset = offset;
+      binding.length = length;
+      binding.mem = mem;
+      binding.access = access;
+      return mem;
+    };
   var _emscripten_glPauseTransformFeedback = () => GLctx.pauseTransformFeedback();
   const GL_UNPACK_ALIGNMENT = 3317;
   const GL_UNPACK_ROW_LENGTH = 3314;
@@ -8326,8 +8679,6 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
   const GL_FLOAT = 5126;
   const GL_INT = 5124;
   const GL_SHORT = 5122;
-  const GL_UNSIGNED_BYTE = 5121;
-  const GL_UNSIGNED_INT = 5125;
   const GL_UNSIGNED_INT_10F_11F_11F_REV = 35899;
   const GL_UNSIGNED_INT_24_8 = 34042;
   const GL_UNSIGNED_INT_2_10_10_10_REV = 33640;
@@ -8640,6 +8991,29 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
   var _emscripten_glUniformMatrix4x3fv = (location, count, transpose, value) => {
       count && GLctx.uniformMatrix4x3fv(webglGetUniformLocation(location), !!transpose, HEAPF32, ((value)>>2), count*12);
     };
+  var _emscripten_glUnmapBuffer = (target) => {
+      if (!emscriptenWebGLValidateMapBufferTarget(target)) {
+        GL.recordError(GL_INVALID_ENUM);
+        err('GL_INVALID_ENUM in glUnmapBuffer');
+        return 0;
+      }
+  
+      var buffer = emscriptenWebGLGetBufferBinding(target);
+      var mapping = GL.mappedBuffers[buffer];
+      if (!mapping || !mapping.mem) {
+        GL.recordError(GL_INVALID_OPERATION);
+        err('buffer was never mapped in glUnmapBuffer');
+        return 0;
+      }
+  
+      if (!(mapping.access & GL_MAP_FLUSH_EXPLICIT_BIT)) {
+        webglBufferSubData(target, mapping.offset, mapping.length, mapping.mem);
+      }
+  
+      _free(mapping.mem);
+      mapping.mem = 0;
+      return 1;
+    };
   var _emscripten_glUseProgram = (program) => {
       program = GL.programs[program];
       GLctx.useProgram(program);
@@ -8686,9 +9060,37 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
       GLctx.vertexAttribI4ui(index, HEAPU32[v>>2], HEAPU32[v+4>>2], HEAPU32[v+8>>2], HEAPU32[v+12>>2]);
     };
   var _emscripten_glVertexAttribIPointer = (index, size, type, stride, ptr) => {
+      var cb = GL.currentContext.clientBuffers[index];
+      if (!GLctx.currentArrayBufferBinding) {
+        cb.size = size;
+        cb.type = type;
+        cb.normalized = false;
+        cb.stride = stride;
+        cb.ptr = ptr;
+        cb.clientside = true;
+        cb.vertexAttribPointerAdaptor = /** @this {WebGLRenderingContext} */ function(index, size, type, normalized, stride, ptr) {
+          this.vertexAttribIPointer(index, size, type, stride, ptr);
+        };
+        return;
+      }
+      cb.clientside = false;
       GLctx.vertexAttribIPointer(index, size, type, stride, ptr);
     };
   var _emscripten_glVertexAttribPointer = (index, size, type, normalized, stride, ptr) => {
+      var cb = GL.currentContext.clientBuffers[index];
+      if (!GLctx.currentArrayBufferBinding) {
+        cb.size = size;
+        cb.type = type;
+        cb.normalized = normalized;
+        cb.stride = stride;
+        cb.ptr = ptr;
+        cb.clientside = true;
+        cb.vertexAttribPointerAdaptor = /** @this {WebGLRenderingContext} */ function(index, size, type, normalized, stride, ptr) {
+          this.vertexAttribPointer(index, size, type, normalized, stride, ptr);
+        };
+        return;
+      }
+      cb.clientside = false;
       GLctx.vertexAttribPointer(index, size, type, !!normalized, stride, ptr);
     };
   var _emscripten_glViewport = (x0, x1, x2, x3) => GLctx.viewport(x0, x1, x2, x3);
@@ -10043,6 +10445,11 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
   ;
   safeSetTimeout.pending = new Map(); safeSetTimeout.nextId = 1;;
   
+      // Signal GL rendering layer that processing of a new frame is about to
+      // start. This helps it optimize VBO double-buffering and reduce GPU stalls.
+      registerPreMainLoop(() => GL.newRenderingFrameStarted());
+    ;
+  
       Module['requestAnimationFrame'] = MainLoop.requestAnimationFrame;
       Module['pauseMainLoop'] = MainLoop.pause;
       Module['resumeMainLoop'] = MainLoop.resume;
@@ -10172,7 +10579,6 @@ if (Module['printErr']) err = Module['printErr'];
   'safeRequestAnimationFrame',
   'clearImmediateWrapped',
   'registerPostMainLoop',
-  'registerPreMainLoop',
   'getPromise',
   'makePromise',
   'addPromise',
@@ -10319,6 +10725,7 @@ missingLibrarySymbols.forEach(missingLibrarySymbol)
   'safeClearTimeout',
   'emSetImmediate',
   'emClearImmediate',
+  'registerPreMainLoop',
   'promiseMap',
   'Browser',
   'requestFullscreen',
@@ -10462,6 +10869,8 @@ missingLibrarySymbols.forEach(missingLibrarySymbol)
   'webglGetLeftBracePos',
   'emscriptenWebGLGetVertexAttrib',
   '__glGetActiveAttribOrUniform',
+  'emscriptenWebGLGetBufferBinding',
+  'emscriptenWebGLValidateMapBufferTarget',
   'AL',
   'GLUT',
   'EGL',
@@ -11224,6 +11633,8 @@ var wasmImports = {
   /** @export */
   emscripten_glFlush: _emscripten_glFlush,
   /** @export */
+  emscripten_glFlushMappedBufferRange: _emscripten_glFlushMappedBufferRange,
+  /** @export */
   emscripten_glFramebufferRenderbuffer: _emscripten_glFramebufferRenderbuffer,
   /** @export */
   emscripten_glFramebufferTexture2D: _emscripten_glFramebufferTexture2D,
@@ -11273,6 +11684,8 @@ var wasmImports = {
   emscripten_glGetBufferParameteri64v: _emscripten_glGetBufferParameteri64v,
   /** @export */
   emscripten_glGetBufferParameteriv: _emscripten_glGetBufferParameteriv,
+  /** @export */
+  emscripten_glGetBufferPointerv: _emscripten_glGetBufferPointerv,
   /** @export */
   emscripten_glGetError: _emscripten_glGetError,
   /** @export */
@@ -11397,6 +11810,8 @@ var wasmImports = {
   emscripten_glLineWidth: _emscripten_glLineWidth,
   /** @export */
   emscripten_glLinkProgram: _emscripten_glLinkProgram,
+  /** @export */
+  emscripten_glMapBufferRange: _emscripten_glMapBufferRange,
   /** @export */
   emscripten_glPauseTransformFeedback: _emscripten_glPauseTransformFeedback,
   /** @export */
@@ -11543,6 +11958,8 @@ var wasmImports = {
   emscripten_glUniformMatrix4x2fv: _emscripten_glUniformMatrix4x2fv,
   /** @export */
   emscripten_glUniformMatrix4x3fv: _emscripten_glUniformMatrix4x3fv,
+  /** @export */
+  emscripten_glUnmapBuffer: _emscripten_glUnmapBuffer,
   /** @export */
   emscripten_glUseProgram: _emscripten_glUseProgram,
   /** @export */
