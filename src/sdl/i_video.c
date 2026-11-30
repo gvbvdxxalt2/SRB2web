@@ -1734,6 +1734,13 @@ static SDL_bool Impl_CreateWindow(SDL_bool fullscreen)
 	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
 #endif
 
+	#ifdef EMSCRIPTEN
+	// Always create an OpenGL-capable window on Emscripten so both
+	// SDL_Renderer (opengles2) and gl4es share one WebGL canvas cleanly.
+	flags |= SDL_WINDOW_OPENGL;
+	Web_BindCanvasForMode(rendermode == render_opengl, vid.width, vid.height);
+#endif
+	
 	// Create a window
 	window = SDL_CreateWindow("SRB2 "VERSIONSTRING, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
 			realwidth, realheight, flags);
