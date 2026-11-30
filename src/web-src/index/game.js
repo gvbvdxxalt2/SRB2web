@@ -293,7 +293,7 @@ async function startGame(options = {}) {
   launcherMain.hidden = true;
   var { targetX, targetY } = getTargetSize();
 
-  Module.arguments = [];
+  Module.arguments = ["+gr_shaders", "0", "+gr_paletterendering", "0"];
   if (serverOpts) {
     Module.arguments.push("-server");
     if (serverOpts.dedicated) {
