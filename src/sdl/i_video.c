@@ -1469,14 +1469,16 @@ static void Web_BindCanvasForMode(boolean use_opengl, int w, int h)
     char *selector = (char *)EM_ASM_PTR({
         if (Module.selectRenderCanvas) {
             const sel = Module.selectRenderCanvas($0 !== 0, $1, $2);
-            return stringToNewUTF8(sel);
+            if (typeof sel === "string" && sel.length > 0) {
+                return stringToNewUTF8(sel);
+            }
         }
         return 0;
     }, use_opengl ? 1 : 0, w, h);
 
     if (selector)
     {
-        SDL_SetHint("SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR", selector);
+        SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR, selector);
         free(selector);
     }
 }
