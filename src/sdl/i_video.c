@@ -1735,6 +1735,10 @@ static SDL_bool Impl_CreateWindow(SDL_bool fullscreen)
 #endif
 
 	#ifdef EMSCRIPTEN
+	
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
 	// Always create an OpenGL-capable window on Emscripten so both
 	// SDL_Renderer (opengles2) and gl4es share one WebGL canvas cleanly.
 	flags |= SDL_WINDOW_OPENGL;
