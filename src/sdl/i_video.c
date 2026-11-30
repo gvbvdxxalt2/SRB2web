@@ -1508,9 +1508,11 @@ static SDL_bool Impl_CreateContext(void)
 		#ifdef EMSCRIPTEN
 			if (!gl4es_initialized)
 			{
+				setenv("LIBGL_VERSION", "1.5", 1); // Advertise OpenGL 1.5 so SRB2 skips GLSL 1.20 / sampler3D shaders
 				setenv("LIBGL_ES", "2", 1);
 				setenv("LIBGL_VAO", "0", 1);      // Disable desktop VAO emulation; WebGL2 VAO handling can conflict with client arrays
 				setenv("LIBGL_USEVBO", "1", 1);   // Force gl4es to upload CPU vertex arrays into WebGL ARRAY_BUFFER VBOs
+				setenv("LIBGL_BATCH", "1", 1);
 				setenv("LIBGL_FB", "0", 1);
 				
 				initialize_gl4es();
