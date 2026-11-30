@@ -1513,6 +1513,8 @@ static SDL_bool Impl_CreateContext(void)
 				setenv("LIBGL_USEVBO", "1", 1);   // Force gl4es to upload CPU vertex arrays into WebGL ARRAY_BUFFER VBOs
 				setenv("LIBGL_FB", "0", 1);
 
+				setenv("LIBGL_GL", "30", 1);
+
 				initialize_gl4es();
 				gl4es_initialized = true;
 			}
