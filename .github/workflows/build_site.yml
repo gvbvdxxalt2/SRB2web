@@ -26,6 +26,11 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
+      - name: Build to emscripten WASM and JS.
+        run: |
+          sudo apt install git cmake build-essential python3
+          ./setup-build.sh
+
       - name: Install and Build Frontend 🏗️
         run: |
           npm install
