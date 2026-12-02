@@ -166,17 +166,30 @@ boolean OglSdlSurface(INT32 w, INT32 h)
 
 	glanisotropicmode_cons_t[1].value = maximumAnisotropy;
 
+	#ifdef EMSCRIPTEN
+	SDL_GL_SetSwapInterval(0);
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	glUseProgram(0);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+	glDisable(GL_SCISSOR_TEST);
+	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+#else
 	SDL_GL_SetSwapInterval(cv_vidwait.value ? 1 : 0);
+#endif
 
 	SetModelView(w, h);
 	SetStates();
-	
+
+	textureformatGL = cbpp > 16 ? GL_RGBA : GL_RGB5_A1;
+
+	HWR_Startup();
+
 	// Set clear color to black before clearing
 	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 	pglClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-
-	HWR_Startup();
-	textureformatGL = cbpp > 16 ? GL_RGBA : GL_RGB5_A1;
 
 	return true;
 }

@@ -15,6 +15,7 @@ var filePathInput = elements.getGPId("filePathInput");
 var fileListContainer = elements.getGPId("fileListContainer");
 var clickDropdownMenu = elements.getGPId("clickDropdownMenu");
 var currentPath = "/addons/userdata";
+const LAYOUTMODE_STORAGE_NAME = "srb2web-layoutmode-storage";
 var multiSelectList = {};
 var layoutModes = [
   "list",
@@ -31,6 +32,9 @@ var layoutOptions = {
   }
 };
 var layoutMode = "list";
+if (localStorage.getItem(LAYOUTMODE_STORAGE_NAME)) {
+  layoutMode = localStorage.getItem(LAYOUTMODE_STORAGE_NAME);
+}
 
 var unsafePaths = [
   //Hide these from the user and block access to opening them.
@@ -209,9 +213,14 @@ function refreshFileList(keepSelectList = false) {
         ...(currentPath !== "/" ? getFileItemEventHandlers(fullPath,fileName,stat,true) : {}),
         children: [
           {
-            element: "img",
-            src: IMAGES.UP,
-            className: "fileManagerImage_"+layoutMode,
+            element: "div",
+            children: [
+              {
+                element: "img",
+                src: IMAGES.UP
+              }
+            ],
+            className: "fileManagerImageContainer_"+layoutMode,
           },
           {
             element: "span",
@@ -584,6 +593,10 @@ function showDropdownMenu(e) {
         }
       ],
       onclick: function () {
+        var currentIndex = layoutModes.indexOf(layoutMode);
+        var nextIndex = (currentIndex + 1) % layoutModes.length;
+        layoutMode = layoutModes[nextIndex];
+        localStorage.setItem(LAYOUTMODE_STORAGE_NAME, layoutMode);
         refreshFileList(true);
       },
     },

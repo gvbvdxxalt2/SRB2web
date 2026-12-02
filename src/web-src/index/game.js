@@ -257,10 +257,18 @@ function getTargetSize(x, y) {
   const targetX = Math.floor((x || GetViewportWidth()) * dpr);
   const targetY = Math.floor((y || GetViewportHeight()) * dpr);
 
-  gameCanvasSoftware.width = gameResolutionWidth;
-  gameCanvasSoftware.height = gameResolutionHeight;
-  gameCanvasGL.width = gameResolutionWidth;
-  gameCanvasGL.height = gameResolutionHeight;
+  if (gameCanvasSoftware.width !== gameResolutionWidth) {
+    gameCanvasSoftware.width = gameResolutionWidth;
+  }
+  if (gameCanvasSoftware.height !== gameResolutionHeight) {
+    gameCanvasSoftware.height = gameResolutionHeight;
+  }
+  if (gameCanvasGL.width !== gameResolutionWidth) {
+    gameCanvasGL.width = gameResolutionWidth;
+  }
+  if (gameCanvasGL.height !== gameResolutionHeight) {
+    gameCanvasGL.height = gameResolutionHeight;
+  }
 
   // Match the CSS size to the viewport size
   gameCanvasSoftware.style.width = targetX / dpr + "px";
@@ -336,9 +344,10 @@ async function startGame(options = {}) {
 
 window.SRB2HandleVideoResolution = function (width,height) {
   //We pass the resolution into variables because we need this to accurately calculate mouse movements.
+  const changed = gameResolutionWidth !== width || gameResolutionHeight !== height;
   gameResolutionWidth = width;
   gameResolutionHeight = height;
-  if (gameResolutionWidth !== width || gameResolutionHeight !== height) {
+  if (changed) {
     setTimeout(() => window.ChangeResolution(), 10);
   }
 };
@@ -604,20 +613,46 @@ Module.selectRenderCanvas = function (useWebGL, width, height) {
   var activeCanvas = useWebGL ? gameCanvasGL : gameCanvasSoftware;
   var inactiveCanvas = useWebGL ? gameCanvasSoftware : gameCanvasGL;
 
-  console.log(useWebGL);
-
+  inactiveCanvas.id = useWebGL ? "canvasSoftware" : "canvasGL";
+  activeCanvas.id = "canvas";
   inactiveCanvas.hidden = true;
   activeCanvas.hidden = false;
+  if (width > 0 && activeCanvas.width !== width) {
+    activeCanvas.width = width;
+  }
+  if (height > 0 && activeCanvas.height !== height) {
+    activeCanvas.height = height;
+  }
   Module.canvas = activeCanvas;
 
-  window.ChangeResolution();
-  getTargetSize();
-  setTimeout(() => {
-    window.ChangeResolution();
-    getTargetSize();
-  },1000/30);
-
-  return "#"+activeCanvas.id;
+  return "#canvas";
 };
+
+window.addEventListener("keydown", (event) => {
+  if (event.key.toLowerCase() == "d" && event.shiftKey) {
+    const gl = gameCanvasGL.getContext('webgl2') || gameCanvasGL.getContext('webgl');
+    const prog = gl.getParameter(gl.CURRENT_PROGRAM);
+    const tex = gl.getParameter(gl.TEXTURE_BINDING_2D);
+    dialog.alert(['Program:', prog, 'Tex2D:', tex, 'Viewport:', gl.getParameter(gl.VIEWPORT)].join(" "));
+    if (prog) {
+      dialog.alert(['FragShader:', gl.getShaderSource(gl.getAttachedShaders(prog)[1])].join(" "));
+    }
+    dialog.alert(['BLEND:', gl.isEnabled(gl.BLEND),
+              'BlendFunc:', gl.getParameter(gl.BLEND_SRC_RGB), gl.getParameter(gl.BLEND_DST_RGB),
+              'DepthTest:', gl.isEnabled(gl.DEPTH_TEST),
+              'CullFace:', gl.isEnabled(gl.CULL_FACE)].join(" "));
+
+              const origTexImage2D = gl.texImage2D.bind(gl);
+              var didDisplay = false;
+              gl.texImage2D = function(...args) {
+                if (!didDisplay) {
+                  didDisplay = true;
+                  dialog.alert(['texImage2D:', args[0], 'level:', args[1], 'internalFmt:', args[2],
+                    'w:', args[3], 'h:', args[4], 'fmt:', args[6], 'type:', args[7], 'pixels:', args[8]].join(" "));
+                }
+                return origTexImage2D(...args);
+              };
+  }
+});
 
 module.exports = { startGame, enableStartServer, disableStartServer };

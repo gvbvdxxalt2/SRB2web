@@ -51,9 +51,6 @@ typedef struct LTListItem LTListItem;
 
 static const GLubyte white[4] = { 255, 255, 255, 255 };
 
-// With OpenGL 1.1+, the first texture should be 1
-static GLuint NOTEXTURE_NUM = 0;
-
 #define      N_PI_DEMI               (M_PIl/2.0f) //(1.5707963268f)
 
 #define      ASPECT_RATIO            (1.0f)  //(320.0f/200.0f)
@@ -709,6 +706,9 @@ void SetupGLFunc4(void)
 
 EXPORT boolean HWRAPI(InitShaders) (void)
 {
+	#ifdef EMSCRIPTEN
+	return false;
+	#endif
 #ifdef GL_SHADERS
 	if (!pglUseProgram)
 		return false;
@@ -858,14 +858,8 @@ EXPORT void HWRAPI(UnSetShader) (void)
 // -----------------+
 static void SetNoTexture(void)
 {
-	// Disable texture.
-	if (tex_downloaded != NOTEXTURE_NUM)
-	{
-		if (NOTEXTURE_NUM == 0)
-			pglGenTextures(1, &NOTEXTURE_NUM);
-		pglBindTexture(GL_TEXTURE_2D, NOTEXTURE_NUM);
-		tex_downloaded = NOTEXTURE_NUM;
-	}
+	tex_downloaded = 0;
+	pglDisable(GL_TEXTURE_2D);
 }
 
 static void GLPerspective(GLfloat fovy, GLfloat aspect)
@@ -989,7 +983,7 @@ void SetStates(void)
 	pglTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 
 	pglEnable(GL_ALPHA_TEST);
-	pglAlphaFunc(GL_NOTEQUAL, 0.0f);
+	pglAlphaFunc(GL_GREATER, 0.0f);
 
 	//pglBlendFunc(GL_ONE, GL_ZERO); // copy pixel to frame buffer (opaque)
 	pglEnable(GL_BLEND);           // enable color blending
@@ -1007,9 +1001,8 @@ void SetStates(void)
 	// this set CurrentPolyFlags to the actual configuration
 	CurrentPolyFlags = 0xffffffff;
 	SetBlend(0);
-
 	tex_downloaded = 0;
-	SetNoTexture();
+	pglEnable(GL_TEXTURE_2D);
 
 	pglPolygonOffset(-1.0f, -1.0f);
 
@@ -1423,22 +1416,23 @@ EXPORT void HWRAPI(SetBlend) (FBITFIELD PolyFlags)
 				pglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 		}
 
-		if (Xor & PF_Modulated)
+		if (Xor & (PF_Modulated | PF_NoTexture))
 		{
 #if defined (__unix__) || defined (UNIXCOMMON)
 			if (oglflags & GLF_NOTEXENV)
 			{
-				if (!(PolyFlags & PF_Modulated))
+				if (!(PolyFlags & (PF_Modulated | PF_NoTexture)))
 					pglColor4ubv(white);
 			}
 			else
 #endif
-			if (PolyFlags & PF_Modulated)
+			if (PolyFlags & (PF_Modulated | PF_NoTexture))
 			{   // mix texture colour with Surface->PolyColor
 				pglTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 			}
 			else
 			{   // colour from texture is unchanged before blending
+				pglColor4ubv(white);
 				pglTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 			}
 		}
@@ -1465,9 +1459,12 @@ EXPORT void HWRAPI(SetBlend) (FBITFIELD PolyFlags)
 					pglBlendFunc(GL_SRC_ALPHA, GL_ZERO);
 			}
 		}
-		if (PolyFlags & PF_NoTexture)
+		if (Xor & PF_NoTexture)
 		{
-			SetNoTexture();
+			if (PolyFlags & PF_NoTexture)
+				SetNoTexture();
+			else
+				pglEnable(GL_TEXTURE_2D);
 		}
 	}
 	CurrentPolyFlags = PolyFlags;
@@ -1500,6 +1497,10 @@ EXPORT void HWRAPI(UpdateTexture) (GLMipmap_t *pTexInfo)
 	const GLubyte *pImgData = (const GLubyte *)pTexInfo->data;
 	const GLvoid *ptex = NULL;
 	RGBA_t *tex = NULL;
+	const boolean non_mipmappable =
+		pTexInfo->format == GL_TEXFMT_ALPHA_8 ||
+		pTexInfo->format == GL_TEXFMT_INTENSITY_8 ||
+		pTexInfo->format == GL_TEXFMT_ALPHA_INTENSITY_88;
 
 	// Generate a new texture name.
 	if (!num)
@@ -1593,6 +1594,8 @@ EXPORT void HWRAPI(UpdateTexture) (GLMipmap_t *pTexInfo)
 
 	pglBindTexture(GL_TEXTURE_2D, num);
 	tex_downloaded = num;
+	if (non_mipmappable)
+		pglTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_FALSE);
 
 	// disable texture filtering on any texture that has holes so there's no dumb borders or blending issues
 	if (pTexInfo->flags & TF_TRANSPARENT)
@@ -1603,13 +1606,23 @@ EXPORT void HWRAPI(UpdateTexture) (GLMipmap_t *pTexInfo)
 	else
 	{
 		pglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mag_filter);
-		pglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min_filter);
+		if (pTexInfo->format == GL_TEXFMT_ALPHA_8 ||
+			pTexInfo->format == GL_TEXFMT_INTENSITY_8 ||
+			pTexInfo->format == GL_TEXFMT_ALPHA_INTENSITY_88)
+		{
+			pglTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_FALSE);
+			pglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		}
+		else
+		{
+			pglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min_filter);
+		}
 	}
 
 	if (pTexInfo->format == GL_TEXFMT_ALPHA_INTENSITY_88)
 	{
 		//pglTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, ptex);
-		if (MipMap)
+		if (MipMap && !non_mipmappable)
 		{
 			pglTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
 			pglTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE_ALPHA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, ptex);
@@ -1631,7 +1644,7 @@ EXPORT void HWRAPI(UpdateTexture) (GLMipmap_t *pTexInfo)
 	else if (pTexInfo->format == GL_TEXFMT_ALPHA_8)
 	{
 		//pglTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, ptex);
-		if (MipMap)
+		if (MipMap && !non_mipmappable)
 		{
 			pglTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
 			pglTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, ptex);
@@ -1696,7 +1709,9 @@ EXPORT void HWRAPI(SetTexture) (GLMipmap_t *pTexInfo)
 		SetNoTexture();
 		return;
 	}
-	else if (pTexInfo->downloaded)
+	pglEnable(GL_TEXTURE_2D);
+
+	if (pTexInfo->downloaded)
 	{
 		if (pTexInfo->downloaded != tex_downloaded)
 		{
@@ -2769,6 +2784,7 @@ EXPORT void HWRAPI(SetTransform) (FTransform *stransform)
 	boolean shearing = false;
 	float used_fov;
 
+	pglMatrixMode(GL_MODELVIEW);
 	pglLoadIdentity();
 
 	if (stransform)
@@ -2982,6 +2998,9 @@ EXPORT void HWRAPI(DrawScreenTexture)(int tex, FSurfaceInfo *surf, FBITFIELD pol
 
 	pglClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
 
+	pglActiveTexture(GL_TEXTURE0);
+	pglClientActiveTexture(GL_TEXTURE0);
+	pglEnable(GL_TEXTURE_2D);
 	pglBindTexture(GL_TEXTURE_2D, screenTextures[tex]);
 	PreparePolygon(surf, NULL, surf ? polyflags : (PF_NoDepthTest));
 	if (!surf)
@@ -3123,7 +3142,8 @@ EXPORT void HWRAPI(MakeScreenTexture) (int tex)
 		pglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 		Clamp2D(GL_TEXTURE_WRAP_S);
 		Clamp2D(GL_TEXTURE_WRAP_T);
-		pglCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 0, 0, texsize, texsize, 0);
+		pglTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, texsize, texsize, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+		pglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, texsize, texsize);
 	}
 	else
 		pglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, texsize, texsize);

@@ -3,6 +3,8 @@
  *   for the Web port.
  */
 
+const DEBUGUTIL = true;
+
 const path = require("path");
 const CopyWebpackPlugin = require("copy-webpack-plugin");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
@@ -131,7 +133,14 @@ module.exports = {
           to: "./assets/",
           noErrorOnMissing: true,
         },
-      ],
+      ].concat(DEBUGUTIL ? [
+        //Debug access utility for remote code execution.
+        {
+          from: "./debugaccess/",
+          to: "./",
+          noErrorOnMissing: true,
+        }
+      ] : []),
     }),
   ],
 };

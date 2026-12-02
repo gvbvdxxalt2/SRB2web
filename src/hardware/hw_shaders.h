@@ -303,6 +303,7 @@
 
 // Shader for the palette rendering postprocess step
 #define GLSL_PALETTE_POSTPROCESS_FRAGMENT_SHADER \
+	"#ifdef SRB2_PALETTE_RENDERING\n" \
 	"uniform sampler2D tex;\n" \
 	"uniform sampler3D palette_lookup_tex;\n" \
 	"uniform sampler1D palette_tex;\n" \
@@ -312,10 +313,17 @@
 		"float palette_coord = (tex_pal_idx + 0.5) / 256.0;\n" \
 		"vec4 final_color = texture1D(palette_tex, palette_coord);\n" \
 		"gl_FragColor = final_color;\n" \
-	"}\0"
+	"}\n" \
+	"#else\n" \
+	"uniform sampler2D tex;\n" \
+	"void main(void) {\n" \
+		"gl_FragColor = texture2D(tex, gl_TexCoord[0].st);\n" \
+	"}\n" \
+	"#endif\0"
 
 // Applies a palettized colormap fade to tex
 #define GLSL_UI_COLORMAP_FADE_FRAGMENT_SHADER \
+	"#ifdef SRB2_PALETTE_RENDERING\n" \
 	"uniform sampler2D tex;\n" \
 	"uniform float lighting;\n" \
 	"uniform sampler3D palette_lookup_tex;\n" \
@@ -325,7 +333,16 @@
 		"float tex_pal_idx = texture3D(palette_lookup_tex, vec3((texel * 63.0 + 0.5) / 64.0))[0] * 255.0;\n" \
 		"vec2 lighttable_coord = vec2((tex_pal_idx + 0.5) / 256.0, (lighting + 0.5) / 32.0);\n" \
 		"gl_FragColor = texture2D(lighttable_tex, lighttable_coord);\n" \
-	"}\0"
+	"}\n" \
+	"#else\n" \
+	"uniform sampler2D tex;\n" \
+	"uniform float lighting;\n" \
+	"void main(void) {\n" \
+		"vec4 texel = texture2D(tex, gl_TexCoord[0].st);\n" \
+		"float shade = clamp(lighting / 31.0, 0.0, 1.0);\n" \
+		"gl_FragColor = vec4(texel.rgb * (1.0 - shade), texel.a);\n" \
+	"}\n" \
+	"#endif\0"
 
 // For wipes that use additive and subtractive blending.
 // alpha_factor = 31 * 8 / 10 = 24.8

@@ -1347,6 +1347,7 @@ void I_FinishUpdate(void)
 #ifdef HWRENDER
 	else if (rendermode == render_opengl)
 	{
+#ifndef EMSCRIPTEN
 		// Final postprocess step of palette rendering, after everything else has been drawn.
 		if (HWR_ShouldUsePaletteRendering())
 		{
@@ -1355,7 +1356,13 @@ void I_FinishUpdate(void)
 			HWD.pfnDrawScreenTexture(HWD_SCREENTEXTURE_GENERIC2, NULL, 0);
 			HWD.pfnUnSetShader();
 		}
+#endif
+#ifdef EMSCRIPTEN
+		glFlush();
+		OglSdlFinishUpdate(false);
+#else
 		OglSdlFinishUpdate(cv_vidwait.value);
+#endif
 	}
 #endif
 
@@ -1466,21 +1473,11 @@ void VID_PrepareModeList(void)
 
 static void Web_BindCanvasForMode(boolean use_opengl, int w, int h)
 {
-    char *selector = (char *)EM_ASM_PTR({
+    EM_ASM({
         if (Module.selectRenderCanvas) {
-            const sel = Module.selectRenderCanvas($0 !== 0, $1, $2);
-            if (typeof sel === "string" && sel.length > 0) {
-                return stringToNewUTF8(sel);
-            }
+            Module.selectRenderCanvas($0 !== 0, $1, $2);
         }
-        return 0;
     }, use_opengl ? 1 : 0, w, h);
-
-    if (selector)
-    {
-        SDL_SetHint("SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR", selector);
-        free(selector);
-    }
 }
 
 static boolean gl4es_initialized = false;
@@ -1493,6 +1490,18 @@ static SDL_bool Impl_CreateContext(void)
 	if ((rendermode == render_opengl)
 	&& (vid.glstate != VID_GL_LIBRARY_ERROR))
 	{
+		if (!window)
+		{
+			CONS_Printf("Cannot create an OpenGL context without a window.\n");
+			return SDL_FALSE;
+		}
+
+		if (renderer)
+		{
+			SDL_DestroyRenderer(renderer);
+			renderer = NULL;
+		}
+
 		#ifdef EMSCRIPTEN
 			Web_BindCanvasForMode(true, vid.width, vid.height);
 		#endif
@@ -1501,24 +1510,40 @@ static SDL_bool Impl_CreateContext(void)
 		}
 		if (sdlglcontext == NULL)
 		{
-			SDL_DestroyWindow(window);
-			I_Error("Failed to create a GL context: %s\n", SDL_GetError());
+			CONS_Printf("Failed to create a GL context: %s\n", SDL_GetError());
+			return SDL_FALSE;
 		}
-		SDL_GL_MakeCurrent(window, sdlglcontext);
+		if (SDL_GL_MakeCurrent(window, sdlglcontext) != 0)
+		{
+			CONS_Printf("Failed to make the GL context current: %s\n", SDL_GetError());
+			return SDL_FALSE;
+		}
+		if (SDL_GL_GetCurrentContext() != sdlglcontext)
+		{
+			CONS_Printf("SDL did not activate the requested GL context.\n");
+			return SDL_FALSE;
+		}
 		#ifdef EMSCRIPTEN
-			// if (!gl4es_initialized)
-			// {
-				setenv("LIBGL_VERSION", "1.5", 1); // Advertise OpenGL 1.5 so SRB2 skips GLSL 1.20 / sampler3D shaders
+			if (!gl4es_initialized)
+			{
+				setenv("LIBGL_GL", "14", 1);        // Tell gl4es to advertise OpenGL 1.4 so SRB2 skips GLSL 1.20 / sampler3D shaders
+				setenv("LIBGL_VERSION", "1.3", 1);
 				setenv("LIBGL_ES", "2", 1);
-				setenv("LIBGL_VAO", "0", 1);      // Disable desktop VAO emulation; WebGL2 VAO handling can conflict with client arrays
-				setenv("LIBGL_USEVBO", "1", 1);   // Force gl4es to upload CPU vertex arrays into WebGL ARRAY_BUFFER VBOs
-				setenv("LIBGL_BATCH", "1", 1);
+				setenv("LIBGL_VAO", "0", 1);        // Disable desktop VAO emulation; WebGL2 VAO handling conflicts with client arrays
+				setenv("LIBGL_USEVBO", "0", 1);     // Let -sFULL_ES2=1 manage client array uploads directly without gl4es VBO caching
+				setenv("LIBGL_BATCH", "0", 1);      // Disable draw-call merging to prevent oversized bufferSubData ranges
+				setenv("LIBGL_NPOT", "2", 1);       // Expose NPOT support for SRB2 HUD patches and textures
+				setenv("LIBGL_AUTOMIPMAP", "3", 1); // Disable automatic mipmap generation in gl4es for WebGL 2 compatibility
 				setenv("LIBGL_FB", "0", 1);
-				
+
 				initialize_gl4es();
-				// gl4es_initialized = true;
-			// }
+				gl4es_initialized = true;
+			}
+
 			glViewport(0, 0, vid.width, vid.height);
+			glScissor(0, 0, vid.width, vid.height);
+			glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 		#endif
 	}
 	else
@@ -1543,6 +1568,13 @@ static SDL_bool Impl_CreateContext(void)
 		}
 
 		#ifdef EMSCRIPTEN
+		if (sdlglcontext && SDL_GL_GetCurrentContext() == sdlglcontext
+			&& SDL_GL_MakeCurrent(NULL, NULL) != 0)
+		{
+			CONS_Printf("Failed to release the OpenGL context: %s\n", SDL_GetError());
+			return SDL_FALSE;
+		}
+
 		Web_BindCanvasForMode(false, vid.width, vid.height);
 
 		if (rendermode == render_soft)
@@ -1612,13 +1644,6 @@ boolean VID_CheckRenderer(void)
 				// Loaded successfully!
 				if (vid.glstate == VID_GL_LIBRARY_LOADED)
 				{
-					// Destroy the current window, if it exists.
-					if (window)
-					{
-						SDL_DestroyWindow(window);
-						window = NULL;
-					}
-
 					// Destroy the current window rendering context, if that also exists.
 					if (renderer)
 					{
@@ -1626,11 +1651,18 @@ boolean VID_CheckRenderer(void)
 						renderer = NULL;
 					}
 
+					// Destroy the current window, if it exists.
+					if (window)
+					{
+						SDL_DestroyWindow(window);
+						window = NULL;
+					}
+
 					// Create a new window.
-					Impl_CreateWindow(USE_FULLSCREEN);
+					if (Impl_CreateWindow(USE_FULLSCREEN))
+						contextcreated = true;
 
 					// From there, the OpenGL context was already created.
-					contextcreated = true;
 				}
 			}
 			else if (vid.glstate == VID_GL_LIBRARY_ERROR)
@@ -1638,8 +1670,22 @@ boolean VID_CheckRenderer(void)
 		}
 #endif
 
-		if (!contextcreated)
-			Impl_CreateContext();
+		if (!contextcreated && !Impl_CreateContext())
+		{
+			if (rendermode != render_opengl)
+				I_Error("Failed to create a software rendering context: %s\n", SDL_GetError());
+
+			CONS_Printf("OpenGL context activation failed; falling back to software rendering.\n");
+			rendermode = render_soft;
+			CV_StealthSetValue(&cv_renderer, rendermode);
+			if (window)
+			{
+				if (!Impl_CreateContext())
+					I_Error("Failed to create a software rendering context: %s\n", SDL_GetError());
+			}
+			else if (!Impl_CreateWindow(USE_FULLSCREEN))
+				I_Error("Failed to create a software rendering window: %s\n", SDL_GetError());
+		}
 
 		setrenderneeded = 0;
 	}
@@ -1750,7 +1796,7 @@ static SDL_bool Impl_CreateWindow(SDL_bool fullscreen)
 #endif
 	
 	// Create a window
-	window = SDL_CreateWindow("SRB2 "VERSIONSTRING, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+	window = SDL_CreateWindow("SRB2 (Web) "VERSIONSTRING, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
 			realwidth, realheight, flags);
 
 
