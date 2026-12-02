@@ -8,7 +8,7 @@ ROOT_DIR=$(pwd)
 EM_TOOLCHAIN="$ROOT_DIR/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake"
 
 # Clean old build cache completely
-# rm -rf build-wasm
+# rm -rf web-emscripten-wasm
 mkdir -p web-emscripten-wasm
 cd web-emscripten-wasm
 
@@ -25,23 +25,12 @@ emcmake cmake .. \
     -DCMAKE_EXECUTABLE_SUFFIX=".js" \
     "-DCMAKE_C_FLAGS=-I$ROOT_DIR/libs/gl4es/include -include $ROOT_DIR/libs/gl4es/include/GL/gl.h -DEMSCRIPTEN -DSTATIC_OPENGL -DHWRENDER -mbulk-memory -sASYNCIFY -s USE_ZLIB=1 -s USE_LIBPNG=1 -msimd128 -DMASTERSERVER -DHAVE_SDLNET -std=gnu17 -s USE_SDL=2 -s SDL2_MIXER_FORMATS=['ogg','wav'] -s USE_SDL_MIXER=2 -s USE_SDL_IMAGE=2 -s USE_SDL_TTF=2 -s USE_SDL_NET=2 -g2" \
     "-DCMAKE_CXX_FLAGS=-I$ROOT_DIR/libs/gl4es/include -include $ROOT_DIR/libs/gl4es/include/GL/gl.h -DEMSCRIPTEN -DSTATIC_OPENGL -DHWRENDER -mbulk-memory -sASYNCIFY -s USE_ZLIB=1 -s USE_LIBPNG=1 -O3 -msimd128 -s USE_SDL=2 -s SDL2_MIXER_FORMATS=['ogg','wav'] -s USE_SDL_MIXER=2 -s USE_SDL_IMAGE=2 -s USE_SDL_TTF=2 -s USE_SDL_NET=2" \
-    "-DCMAKE_EXE_LINKER_FLAGS=-DSTATIC_OPENGL -Wl,--whole-archive $ROOT_DIR/libs/gl4es/lib/libGL.a -Wl,--no-whole-archive -DSTATIC_OPENGL -sFULL_ES2=1 -sFULL_ES3=1 -DHWRENDER -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -mbulk-memory -sASYNCIFY -s USE_ZLIB=1 -s USE_LIBPNG=1 -O3 -msimd128 -sINITIAL_MEMORY=134217728 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2147483648 --trace -s EMBIND_STD_STRING_IS_UTF8=1 -s SDL2_MIXER_FORMATS=['ogg','wav'] -DEMSCRIPTEN -DHAVE_SDLNET -s ASSERTIONS=2 -gsource-map -g2 -s STACK_SIZE=5242880 -s USE_SDL=2 -s USE_SDL_IMAGE=2 -s USE_SDL_MIXER=2 -s USE_SDL_TTF=2 -s USE_ZLIB=1 -s USE_SDL_NET=1 -s USE_LIBPNG=1 -s ALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=['_main','_free','_malloc'] -s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','UTF8ToString','stringToUTF8','lengthBytesUTF8','intArrayFromString','FS','IDBFS','stackAlloc','callMain','wasmMemory','HEAPU8'] -gsource-map -g -s ENVIRONMENT=web,node -lidbfs.js" \
+    "-DCMAKE_EXE_LINKER_FLAGS=-DSTATIC_OPENGL -Wl,--whole-archive $ROOT_DIR/libs/gl4es/lib/libGL.a -Wl,--no-whole-archive -sFULL_ES2=1 -DHWRENDER -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -mbulk-memory -sASYNCIFY -O3 -msimd128 -sINITIAL_MEMORY=536870912 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2147483648 -s EMBIND_STD_STRING_IS_UTF8=1 -s SDL2_MIXER_FORMATS=['ogg','wav'] -DEMSCRIPTEN -DHAVE_SDLNET -s ASSERTIONS=2 -gsource-map -g2 -s STACK_SIZE=5242880 -s USE_SDL=2 -s USE_SDL_IMAGE=2 -s USE_SDL_MIXER=2 -s USE_SDL_TTF=2 -s USE_ZLIB=1 -s USE_SDL_NET=2 -s USE_LIBPNG=1 -sEXPORTED_FUNCTIONS=['_main','_free','_malloc'] -s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','UTF8ToString','stringToUTF8','lengthBytesUTF8','intArrayFromString','FS','IDBFS','stackAlloc','callMain','wasmMemory','HEAPU8'] -s ENVIRONMENT=web,node -lidbfs.js" \
     -DZLIB_FOUND=TRUE \
     -DZLIB_LIBRARY=z \
     -DPNG_FOUND=TRUE \
     -DPNG_LIBRARY=png \
     -DZLIB_INCLUDE_DIR="$ROOT_DIR/emsdk/upstream/emscripten/cache/sysroot/include" \
-    -DPNG_PNG_INCLUDE_DIR="$ROOT_DIR/emsdk/upstream/emscripten/cache/sysroot/include" \
-    -DSDL2_FOUND=TRUE \
-    -DSDL2_LIBRARIES=SDL2 \
-    -DSDL2_DIR="$ROOT_DIR/emsdk/upstream/emscripten/cache/sysroot/lib/cmake/SDL2" \
-    -DSDL2_CONFIG_INCLUDE_DIR="$ROOT_DIR/emsdk/upstream/emscripten/cache/sysroot/include"
-
-emmake make -j1
+    -DPNG_PNG_INCLUDE_DIR="$ROOT_DIR/emsdk/upstream/emscripten/cache/sysroot/include"
 
 emmake make -j$(nproc)
-
-# cd bin
-# if [ -f "srb2" ] && [ ! -f "srb2.js" ]; then
-#     mv srb2 srb2.js
-# fi

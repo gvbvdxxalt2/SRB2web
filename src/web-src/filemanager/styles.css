@@ -159,6 +159,7 @@ body {
     height: fit-content;
     min-width: 80px;
     min-height: 80px;
+    flex-direction: column;
 }
 .fileListItem_grid[dragover] {
   border-color: #00ff00;
