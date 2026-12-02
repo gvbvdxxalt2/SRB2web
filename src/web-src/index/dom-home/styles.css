@@ -59,6 +59,25 @@ a:hover {
   overflow: auto;
 }
 
+.glNotice {
+  all: unset;
+  padding: 10px 10px;
+  background: rgb(0, 120, 184);
+  width: 100%;
+  flex-shrink: 0;
+  flex-grow: 0;
+  height: fit-content;
+  box-sizing: border-box;
+  color: white;
+  font-size: 15px;
+  display: block;
+}
+
+.glNoticeHeader {
+  font-size: 20px;
+  font-weight: bold;
+}
+
 .button {
   all: unset;
   padding: 5px 5px;

@@ -8,7 +8,8 @@
     "format": "prettier --write \"launcher-src/**/*.js\"",
     "relay": "node relay-src/index.js",
     "watchrelay": "node --watch relay-src/index.js",
-    "build-single-html": "webpack && node single-html-gen.js"
+    "build-single-html": "webpack && node single-html-gen.js",
+    "assetlist": "node web-scripts/generate-asset-path-list.js"
   },
   "devDependencies": {
     "copy-webpack-plugin": "^12.0.2",

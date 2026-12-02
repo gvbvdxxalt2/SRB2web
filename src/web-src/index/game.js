@@ -14,6 +14,7 @@ var assetMode = "original";
 var launcherMain = elements.getGPId("launcherMain");
 var loaderMain = elements.getGPId("loaderMain");
 var resolutionChangeMethod = "safe";
+var jszip = require("jszip");
 
 var loadProgressMain = elements.getGPId("loadProgressMain");
 var loadProgressCurrent = elements.getGPId("loadProgressCurrent");
@@ -85,9 +86,35 @@ function disableStartServer() {
   serverOpts = null;
 }
 
+async function createDirectoryAndFile(filePath, fileContent) {
+  var paths = filePath.split("/").slice(0, -1); // Get all parts of the path except the last one (the file name)
+  var pathItems = [];
+  var FS = getFS();
+  for (var path of paths) {
+    pathItems.push(path);
+    var totalPath = pathItems.join("/");
+    if (!FS.analyzePath(totalPath).exists) {
+      FS.mkdir(totalPath);
+    }
+  }
+  FS.writeFile(filePath, fileContent);
+}
+
+async function createFilesFromZip(outDir, zipContent) {
+  var zip = await jszip.loadAsync(zipContent);
+  for (var filePath of Object.keys(zip.files)) {
+    var file = zip.files[filePath];
+    var pathJoined = outDir.split("/").concat(filePath.split("/")).filter((p) => !!p).join("/");
+
+    if (!file.dir) {
+      await createDirectoryAndFile(pathJoined, await file.async("arraybuffer"));
+    }
+  }
+}
+
 async function downloadAndSaveAssets() {
   var FS = getFS();
-  var assetList = ASSET_TYPES[assetMode] || ASSET_TYPES.normal;
+  var assetList = ASSET_TYPES[assetMode] || ASSET_TYPES.original;
   var cache = await caches.open(CACHE_NAME);
   var assetCount = 0;
   var assetLength = assetList.length;
@@ -195,11 +222,17 @@ async function downloadAndSaveAssets() {
       buffer = await response.arrayBuffer();
     }
     var data = new Uint8Array(buffer);
-
-    //This is probably sync so it won't display but whatever.
-    loadProgressCurrentText.textContent = `Attaching resource "${asset.filename}"...`;
-    FS.writeFile(asset.filename, data);
     
+    if (asset.zip) {
+      loadProgressMain.hidden = false;
+      loadProgressCurrentText.textContent = `Unzipping resources for "${asset.outDir}"...`;
+      await createFilesFromZip(asset.outDir, data);
+    } else {
+      //This is probably sync so it won't display but whatever.
+      loadProgressCurrentText.textContent = `Attaching resource "${asset.filename}"...`;
+      await createDirectoryAndFile(asset.filename, data);
+    }
+
     loadProgressMain.hidden = true;
 
     assetCount += 1;
@@ -624,35 +657,8 @@ Module.selectRenderCanvas = function (useWebGL, width, height) {
     activeCanvas.height = height;
   }
   Module.canvas = activeCanvas;
-
+  
   return "#canvas";
 };
-
-window.addEventListener("keydown", (event) => {
-  if (event.key.toLowerCase() == "d" && event.shiftKey) {
-    const gl = gameCanvasGL.getContext('webgl2') || gameCanvasGL.getContext('webgl');
-    const prog = gl.getParameter(gl.CURRENT_PROGRAM);
-    const tex = gl.getParameter(gl.TEXTURE_BINDING_2D);
-    dialog.alert(['Program:', prog, 'Tex2D:', tex, 'Viewport:', gl.getParameter(gl.VIEWPORT)].join(" "));
-    if (prog) {
-      dialog.alert(['FragShader:', gl.getShaderSource(gl.getAttachedShaders(prog)[1])].join(" "));
-    }
-    dialog.alert(['BLEND:', gl.isEnabled(gl.BLEND),
-              'BlendFunc:', gl.getParameter(gl.BLEND_SRC_RGB), gl.getParameter(gl.BLEND_DST_RGB),
-              'DepthTest:', gl.isEnabled(gl.DEPTH_TEST),
-              'CullFace:', gl.isEnabled(gl.CULL_FACE)].join(" "));
-
-              const origTexImage2D = gl.texImage2D.bind(gl);
-              var didDisplay = false;
-              gl.texImage2D = function(...args) {
-                if (!didDisplay) {
-                  didDisplay = true;
-                  dialog.alert(['texImage2D:', args[0], 'level:', args[1], 'internalFmt:', args[2],
-                    'w:', args[3], 'h:', args[4], 'fmt:', args[6], 'type:', args[7], 'pixels:', args[8]].join(" "));
-                }
-                return origTexImage2D(...args);
-              };
-  }
-});
 
 module.exports = { startGame, enableStartServer, disableStartServer };
