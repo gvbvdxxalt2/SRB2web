@@ -72,7 +72,7 @@ PFNglGetString pglGetString;
 INT32 oglflags = 0;
 SDL_GLContext sdlglcontext = 0;
 
-#ifdef EMSCRIPTEN
+#if defined(EMSCRIPTEN) && defined(HWRENDER)
 #include <gl4esinit.h>
 
 void *GetGLFunc(const char *proc)

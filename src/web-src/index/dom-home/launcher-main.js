@@ -10,6 +10,10 @@ module.exports = [
 
       ////////////////////////////////////////////
 
+      ...require("./gl_notice.js"),
+
+      ////////////////////////////////////////////
+
       ...require("./play-button.js"),
       ...require("./browse-netgames-button.js"),
       ...require("./file-manager-button.js"),

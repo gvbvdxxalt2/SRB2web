@@ -1347,7 +1347,6 @@ void I_FinishUpdate(void)
 #ifdef HWRENDER
 	else if (rendermode == render_opengl)
 	{
-#ifndef EMSCRIPTEN
 		// Final postprocess step of palette rendering, after everything else has been drawn.
 		if (HWR_ShouldUsePaletteRendering())
 		{
@@ -1356,7 +1355,6 @@ void I_FinishUpdate(void)
 			HWD.pfnDrawScreenTexture(HWD_SCREENTEXTURE_GENERIC2, NULL, 0);
 			HWD.pfnUnSetShader();
 		}
-#endif
 #ifdef EMSCRIPTEN
 		glFlush();
 		OglSdlFinishUpdate(false);
@@ -1469,6 +1467,7 @@ void VID_PrepareModeList(void)
 }
 
 #ifdef EMSCRIPTEN
+#ifdef HWRENDER
 #include <gl4esinit.h> // from libs/gl4es/include
 
 static void Web_BindCanvasForMode(boolean use_opengl, int w, int h)
@@ -1481,6 +1480,7 @@ static void Web_BindCanvasForMode(boolean use_opengl, int w, int h)
 }
 
 static boolean gl4es_initialized = false;
+#endif
 #endif
 
 static SDL_bool Impl_CreateContext(void)
@@ -1505,7 +1505,10 @@ static SDL_bool Impl_CreateContext(void)
 		#ifdef EMSCRIPTEN
 			Web_BindCanvasForMode(true, vid.width, vid.height);
 		#endif
-		if (!sdlglcontext) {
+
+		// Keep the context alive across renderer switches so its GL resources remain valid.
+		if (!sdlglcontext)
+		{
 			sdlglcontext = SDL_GL_CreateContext(window);
 		}
 		if (sdlglcontext == NULL)
@@ -1523,22 +1526,19 @@ static SDL_bool Impl_CreateContext(void)
 			CONS_Printf("SDL did not activate the requested GL context.\n");
 			return SDL_FALSE;
 		}
+
 		#ifdef EMSCRIPTEN
-			if (!gl4es_initialized)
-			{
-				setenv("LIBGL_GL", "14", 1);        // Tell gl4es to advertise OpenGL 1.4 so SRB2 skips GLSL 1.20 / sampler3D shaders
+				setenv("LIBGL_GL", "14", 1);
 				setenv("LIBGL_VERSION", "1.3", 1);
 				setenv("LIBGL_ES", "2", 1);
-				setenv("LIBGL_VAO", "0", 1);        // Disable desktop VAO emulation; WebGL2 VAO handling conflicts with client arrays
-				setenv("LIBGL_USEVBO", "0", 1);     // Let -sFULL_ES2=1 manage client array uploads directly without gl4es VBO caching
-				setenv("LIBGL_BATCH", "0", 1);      // Disable draw-call merging to prevent oversized bufferSubData ranges
-				setenv("LIBGL_NPOT", "2", 1);       // Expose NPOT support for SRB2 HUD patches and textures
-				setenv("LIBGL_AUTOMIPMAP", "3", 1); // Disable automatic mipmap generation in gl4es for WebGL 2 compatibility
+				setenv("LIBGL_VAO", "0", 1);
+				setenv("LIBGL_USEVBO", "0", 1);
+				setenv("LIBGL_BATCH", "0", 1);
+				setenv("LIBGL_NPOT", "2", 1);
+				setenv("LIBGL_AUTOMIPMAP", "3", 1);
 				setenv("LIBGL_FB", "0", 1);
 
 				initialize_gl4es();
-				gl4es_initialized = true;
-			}
 
 			glViewport(0, 0, vid.width, vid.height);
 			glScissor(0, 0, vid.width, vid.height);
@@ -1550,29 +1550,23 @@ static SDL_bool Impl_CreateContext(void)
 #endif
 	if (rendermode == render_soft)
 	{
-		int flags = 0; // Use this to set SDL_RENDERER_* flags now
+		int flags = 0;
 		if (usesdl2soft)
 			flags |= SDL_RENDERER_SOFTWARE;
 		else if (cv_vidwait.value)
 		{
 #if SDL_VERSION_ATLEAST(2, 0, 18)
-			// If SDL is new enough, we can turn off vsync later.
 			flags |= SDL_RENDERER_PRESENTVSYNC;
 #else
-			// However, if it isn't, we should just silently turn vid_wait off
-			// This is because the renderer will be created before the config
-			// is read and vid_wait is set from the user's preferences, and thus
-			// vid_wait will have no effect.
 			CV_StealthSetValue(&cv_vidwait, 0);
 #endif
 		}
 
 		#ifdef EMSCRIPTEN
-		if (sdlglcontext && SDL_GL_GetCurrentContext() == sdlglcontext
-			&& SDL_GL_MakeCurrent(NULL, NULL) != 0)
+		#ifdef HWRENDER
+		if (sdlglcontext)
 		{
-			CONS_Printf("Failed to release the OpenGL context: %s\n", SDL_GetError());
-			return SDL_FALSE;
+			SDL_GL_MakeCurrent(NULL, NULL);
 		}
 
 		Web_BindCanvasForMode(false, vid.width, vid.height);
@@ -1581,6 +1575,7 @@ static SDL_bool Impl_CreateContext(void)
 		{
 			Impl_VideoSetupSDLBuffer();
 		}
+		#endif
 		#endif
 
 		if (!renderer)
@@ -1784,7 +1779,7 @@ static SDL_bool Impl_CreateWindow(SDL_bool fullscreen)
 	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
 #endif
 
-	#ifdef EMSCRIPTEN
+	#if defined(EMSCRIPTEN) && defined(HWRENDER)
 	
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);

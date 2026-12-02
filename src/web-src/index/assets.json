@@ -1,0 +1,27 @@
+[
+  {
+    "url": "assets/characters.pk3",
+    "filename": "characters.pk3"
+  },
+  {
+    "url": "assets/models/models.zip",
+    "zip": true,
+    "outDir": "models"
+  },
+  {
+    "url": "assets/models.dat",
+    "filename": "models.dat"
+  },
+  {
+    "url": "assets/music.pk3",
+    "filename": "music.pk3"
+  },
+  {
+    "url": "assets/srb2.pk3",
+    "filename": "srb2.pk3"
+  },
+  {
+    "url": "assets/zones.pk3",
+    "filename": "zones.pk3"
+  }
+]

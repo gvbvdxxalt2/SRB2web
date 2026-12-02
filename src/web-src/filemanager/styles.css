@@ -120,6 +120,7 @@ body {
     flex-direction: row;
     overflow: auto;
     gap: 2px;
+    flex-wrap: wrap;
 }
 
 .fileListItem_list {
@@ -157,9 +158,10 @@ body {
     font-size: 20px;
     width: fit-content;
     height: fit-content;
-    min-width: 80px;
-    min-height: 80px;
+    min-width: 150px;
+    min-height: 150px;
     flex-direction: column;
+    flex-grow: 0;
 }
 .fileListItem_grid[dragover] {
   border-color: #00ff00;
@@ -269,10 +271,14 @@ body {
   font-size: var(--popup-dialog-message-size);
 }
 
-.bottomFileMarker {
+.bottomFileMarker_list {
     height: calc(100% - 40px);
     width: 100%;
     flex-shrink: 0;
+}
+
+.bottomFileMarker_grid {
+  display: none;
 }
 
 .fileManagerImageContainer_list {

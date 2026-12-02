@@ -352,7 +352,7 @@ function refreshFileList(keepSelectList = false) {
       .concat([
         {
           element: "div",
-          className: "bottomFileMarker",
+          className: "bottomFileMarker_"+layoutMode,
         },
       ]),
   );
