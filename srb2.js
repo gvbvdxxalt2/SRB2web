@@ -847,7 +847,7 @@ var UTF8ToString_cache = {};
   assert(typeof ptr === "number", `UTF8ToString expects a number (got ${typeof ptr})`);
   // Only cache full string reads (when maxBytesToRead is omitted).
   // We use `== null` here since its shorter than `=== undefined`
-  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 1253600;
+  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 1253360;
   if (useCache) {
     var rtn = UTF8ToString_cache[ptr];
     if (rtn != null) {
@@ -11060,19 +11060,19 @@ function checkIncomingModuleAPI() {
 }
 
 var ASM_CONSTS = {
-  2562780: () => {
+  2562540: () => {
     try {
       StartedMainLoopCallback();
     } catch (err) {
       console.log("Faild to find StartedMainLoopCallback()");
     }
   },
-  2562887: ($0, $1, $2) => {
+  2562647: ($0, $1, $2) => {
     if (Module.selectRenderCanvas) {
       Module.selectRenderCanvas($0 !== 0, $1, $2);
     }
   },
-  2562971: $0 => {
+  2562731: $0 => {
     var str = UTF8ToString($0) + "\n\n" + "Abort/Retry/Ignore/AlwaysIgnore? [ariA] :";
     var reply = window.prompt(str, "i");
     if (reply === null) {
@@ -11080,7 +11080,7 @@ var ASM_CONSTS = {
     }
     return reply.length === 1 ? reply.charCodeAt(0) : -1;
   },
-  2563186: () => {
+  2562946: () => {
     if (typeof (AudioContext) !== "undefined") {
       return true;
     } else if (typeof (webkitAudioContext) !== "undefined") {
@@ -11088,7 +11088,7 @@ var ASM_CONSTS = {
     }
     return false;
   },
-  2563333: () => {
+  2563093: () => {
     if ((typeof (navigator.mediaDevices) !== "undefined") && (typeof (navigator.mediaDevices.getUserMedia) !== "undefined")) {
       return true;
     } else if (typeof (navigator.webkitGetUserMedia) !== "undefined") {
@@ -11096,7 +11096,7 @@ var ASM_CONSTS = {
     }
     return false;
   },
-  2563567: $0 => {
+  2563327: $0 => {
     if (typeof (Module["SDL2"]) === "undefined") {
       Module["SDL2"] = {};
     }
@@ -11120,11 +11120,11 @@ var ASM_CONSTS = {
     }
     return SDL2.audioContext === undefined ? -1 : 0;
   },
-  2564119: () => {
+  2563879: () => {
     var SDL2 = Module["SDL2"];
     return SDL2.audioContext.sampleRate;
   },
-  2564187: ($0, $1, $2, $3) => {
+  2563947: ($0, $1, $2, $3) => {
     var SDL2 = Module["SDL2"];
     var have_microphone = function(stream) {
       if (SDL2.capture.silenceTimer !== undefined) {
@@ -11166,7 +11166,7 @@ var ASM_CONSTS = {
       }, have_microphone, no_microphone);
     }
   },
-  2565880: ($0, $1, $2, $3) => {
+  2565640: ($0, $1, $2, $3) => {
     var SDL2 = Module["SDL2"];
     SDL2.audio.scriptProcessorNode = SDL2.audioContext["createScriptProcessor"]($1, 0, $0);
     SDL2.audio.scriptProcessorNode["onaudioprocess"] = function(e) {
@@ -11198,7 +11198,7 @@ var ASM_CONSTS = {
       SDL2.audio.silenceTimer = setInterval(silence_callback, ($1 / SDL2.audioContext.sampleRate) * 1e3);
     }
   },
-  2567055: ($0, $1) => {
+  2566815: ($0, $1) => {
     var SDL2 = Module["SDL2"];
     var numChannels = SDL2.capture.currentCaptureBuffer.numberOfChannels;
     for (var c = 0; c < numChannels; ++c) {
@@ -11217,7 +11217,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  2567660: ($0, $1) => {
+  2567420: ($0, $1) => {
     var SDL2 = Module["SDL2"];
     var buf = $0 >>> 2;
     var numChannels = SDL2.audio.currentOutputBuffer["numberOfChannels"];
@@ -11231,7 +11231,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  2568149: $0 => {
+  2567909: $0 => {
     var SDL2 = Module["SDL2"];
     if ($0) {
       if (SDL2.capture.silenceTimer !== undefined) {
@@ -11265,10 +11265,10 @@ var ASM_CONSTS = {
       SDL2.audioContext = undefined;
     }
   },
-  2569155: $0 => {
+  2568915: $0 => {
     window.open(UTF8ToString($0), "_blank");
   },
-  2569195: ($0, $1, $2) => {
+  2568955: ($0, $1, $2) => {
     var w = $0;
     var h = $1;
     var pixels = $2;
@@ -11339,7 +11339,7 @@ var ASM_CONSTS = {
     }
     SDL2.ctx.putImageData(SDL2.image, 0, 0);
   },
-  2570661: ($0, $1, $2, $3, $4) => {
+  2570421: ($0, $1, $2, $3, $4) => {
     var w = $0;
     var h = $1;
     var hot_x = $2;
@@ -11376,19 +11376,19 @@ var ASM_CONSTS = {
     stringToUTF8(url, urlBuf, url.length + 1);
     return urlBuf;
   },
-  2571649: $0 => {
+  2571409: $0 => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = UTF8ToString($0);
     }
   },
-  2571732: () => {
+  2571492: () => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = "none";
     }
   },
-  2571801: () => window.innerWidth,
-  2571831: () => window.innerHeight,
-  2571862: ($0, $1) => {
+  2571561: () => window.innerWidth,
+  2571591: () => window.innerHeight,
+  2571622: ($0, $1) => {
     alert(UTF8ToString($0) + "\n\n" + UTF8ToString($1));
   }
 };
