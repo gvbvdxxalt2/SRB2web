@@ -3,7 +3,7 @@
  *   for the Web port.
  */
 
-const DEBUGUTIL = false;
+const DEBUGUTIL = true;
 
 const path = require("path");
 const CopyWebpackPlugin = require("copy-webpack-plugin");

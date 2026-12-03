@@ -1528,22 +1528,25 @@ static SDL_bool Impl_CreateContext(void)
 		}
 
 		#ifdef EMSCRIPTEN
-				setenv("LIBGL_GL", "14", 1);
-				setenv("LIBGL_VERSION", "1.3", 1);
+				setenv("LIBGL_GL", "21", 1);
+				//setenv("LIBGL_VERSION", "1.3", 1);
 				setenv("LIBGL_ES", "2", 1);
-				setenv("LIBGL_VAO", "0", 1);
 				setenv("LIBGL_USEVBO", "0", 1);
 				setenv("LIBGL_BATCH", "0", 1);
 				setenv("LIBGL_NPOT", "2", 1);
 				setenv("LIBGL_AUTOMIPMAP", "3", 1);
 				setenv("LIBGL_FB", "0", 1);
+				setenv("LIBGL_SPRITE", "1", 1);
+				setenv("LIBGL_TEXREMAP", "1", 1);
+				setenv("LIBGL_ACCEL", "1", 1);
+				setenv("LIBGL_FINISH", "1", 1);
 
 				initialize_gl4es();
 
-			glViewport(0, 0, vid.width, vid.height);
-			glScissor(0, 0, vid.width, vid.height);
-			glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+			//glViewport(0, 0, vid.width, vid.height);
+			//glScissor(0, 0, vid.width, vid.height);
+			//glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+			//glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 		#endif
 	}
 	else
@@ -1784,6 +1787,7 @@ static SDL_bool Impl_CreateWindow(SDL_bool fullscreen)
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
 	// Always create an OpenGL-capable window on Emscripten so both
 	// SDL_Renderer (opengles2) and gl4es share one WebGL canvas cleanly.
 	flags |= SDL_WINDOW_OPENGL;

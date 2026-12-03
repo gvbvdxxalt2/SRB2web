@@ -616,6 +616,15 @@ gameCanvasContainer.addEventListener("touchend", function (e) {
 }, { passive: false });
 
 //Debug handling
+var activeErrorDisplaying = false;
+async function doDisplayError(errorMessage) {
+  if (activeErrorDisplaying) {
+    return;
+  }
+  activeErrorDisplaying = true;
+  await dialog.alert(errorMessage);
+  activeErrorDisplaying = false;
+}
 window.addEventListener('error', (event) => {
   // Check if it's a resource loading error (like a failed <img> or <script>)
   if (event.target && (event.target.tagName === 'IMG' || event.target.tagName === 'SCRIPT')) {
@@ -639,7 +648,7 @@ window.addEventListener('error', (event) => {
   console.error('Captured JS Error:', errorData);
 
   // Example alert incorporating the stack trace (or first few lines)
-  dialog.alert(`Uncaught JS Error: ${event.message}\n\nStack Trace:\n${stackTrace || 'No stack available'}`);
+  doDisplayError(`Uncaught JS Error: ${event.message}\n\nStack Trace:\n${stackTrace || 'No stack available'}`);
 }, true);
 
 Module.selectRenderCanvas = function (useWebGL, width, height) {

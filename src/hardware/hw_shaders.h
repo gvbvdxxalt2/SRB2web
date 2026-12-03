@@ -111,7 +111,10 @@
 	"final_color = mix(final_color, fade_color, darkness);\n"
 
 #define GLSL_PALETTE_RENDERING \
-	"float tex_pal_idx = texture3D(palette_lookup_tex, vec3((texel * 63.0 + 0.5) / 64.0))[0] * 255.0;\n" \
+	"vec3 palette_rgb_index = floor(texel.rgb * 63.0 + 0.5);\n" \
+	"float palette_lookup_index = palette_rgb_index.b * 4096.0 + palette_rgb_index.g * 64.0 + palette_rgb_index.r;\n" \
+	"vec2 palette_lookup_coord = vec2((mod(palette_lookup_index, 512.0) + 0.5) / 512.0, (floor(palette_lookup_index / 512.0) + 0.5) / 512.0);\n" \
+	"float tex_pal_idx = texture2D(palette_lookup_tex, palette_lookup_coord)[0] * 255.0;\n" \
 	"float z = gl_FragCoord.z / gl_FragCoord.w;\n" \
 	"float light_y = clamp(floor(R_DoomColormap(lighting, z)), 0.0, 31.0);\n" \
 	"vec2 lighttable_coord = vec2((tex_pal_idx + 0.5) / 256.0, (light_y + 0.5) / 32.0);\n" \
@@ -122,7 +125,7 @@
 #define GLSL_SOFTWARE_FRAGMENT_SHADER \
 	"#ifdef SRB2_PALETTE_RENDERING\n" \
 	"uniform sampler2D tex;\n" \
-	"uniform sampler3D palette_lookup_tex;\n" \
+	"uniform sampler2D palette_lookup_tex;\n" \
 	"uniform sampler2D lighttable_tex;\n" \
 	"uniform vec4 poly_color;\n" \
 	"uniform float lighting;\n" \
@@ -175,7 +178,7 @@
 	GLSL_WALL_FUDGES \
 	"#ifdef SRB2_PALETTE_RENDERING\n" \
 	"uniform sampler2D tex;\n" \
-	"uniform sampler3D palette_lookup_tex;\n" \
+	"uniform sampler2D palette_lookup_tex;\n" \
 	"uniform sampler2D lighttable_tex;\n" \
 	"uniform vec4 poly_color;\n" \
 	"uniform float lighting;\n" \
@@ -233,7 +236,7 @@
 	"const float pi = 3.14159;\n" \
 	"#ifdef SRB2_PALETTE_RENDERING\n" \
 	"uniform sampler2D tex;\n" \
-	"uniform sampler3D palette_lookup_tex;\n" \
+	"uniform sampler2D palette_lookup_tex;\n" \
 	"uniform sampler2D lighttable_tex;\n" \
 	"uniform vec4 poly_color;\n" \
 	"uniform float lighting;\n" \
@@ -305,11 +308,14 @@
 #define GLSL_PALETTE_POSTPROCESS_FRAGMENT_SHADER \
 	"#ifdef SRB2_PALETTE_RENDERING\n" \
 	"uniform sampler2D tex;\n" \
-	"uniform sampler3D palette_lookup_tex;\n" \
+	"uniform sampler2D palette_lookup_tex;\n" \
 	"uniform sampler1D palette_tex;\n" \
 	"void main(void) {\n" \
 		"vec4 texel = texture2D(tex, gl_TexCoord[0].st);\n" \
-		"float tex_pal_idx = texture3D(palette_lookup_tex, vec3((texel * 63.0 + 0.5) / 64.0))[0] * 255.0;\n" \
+		"vec3 palette_rgb_index = floor(texel.rgb * 63.0 + 0.5);\n" \
+		"float palette_lookup_index = palette_rgb_index.b * 4096.0 + palette_rgb_index.g * 64.0 + palette_rgb_index.r;\n" \
+		"vec2 palette_lookup_coord = vec2((mod(palette_lookup_index, 512.0) + 0.5) / 512.0, (floor(palette_lookup_index / 512.0) + 0.5) / 512.0);\n" \
+		"float tex_pal_idx = texture2D(palette_lookup_tex, palette_lookup_coord)[0] * 255.0;\n" \
 		"float palette_coord = (tex_pal_idx + 0.5) / 256.0;\n" \
 		"vec4 final_color = texture1D(palette_tex, palette_coord);\n" \
 		"gl_FragColor = final_color;\n" \
@@ -326,11 +332,14 @@
 	"#ifdef SRB2_PALETTE_RENDERING\n" \
 	"uniform sampler2D tex;\n" \
 	"uniform float lighting;\n" \
-	"uniform sampler3D palette_lookup_tex;\n" \
+	"uniform sampler2D palette_lookup_tex;\n" \
 	"uniform sampler2D lighttable_tex;\n" \
 	"void main(void) {\n" \
 		"vec4 texel = texture2D(tex, gl_TexCoord[0].st);\n" \
-		"float tex_pal_idx = texture3D(palette_lookup_tex, vec3((texel * 63.0 + 0.5) / 64.0))[0] * 255.0;\n" \
+		"vec3 palette_rgb_index = floor(texel.rgb * 63.0 + 0.5);\n" \
+		"float palette_lookup_index = palette_rgb_index.b * 4096.0 + palette_rgb_index.g * 64.0 + palette_rgb_index.r;\n" \
+		"vec2 palette_lookup_coord = vec2((mod(palette_lookup_index, 512.0) + 0.5) / 512.0, (floor(palette_lookup_index / 512.0) + 0.5) / 512.0);\n" \
+		"float tex_pal_idx = texture2D(palette_lookup_tex, palette_lookup_coord)[0] * 255.0;\n" \
 		"vec2 lighttable_coord = vec2((tex_pal_idx + 0.5) / 256.0, (lighting + 0.5) / 32.0);\n" \
 		"gl_FragColor = texture2D(lighttable_tex, lighttable_coord);\n" \
 	"}\n" \
