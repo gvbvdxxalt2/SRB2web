@@ -32,7 +32,8 @@ int finalVertexArrayAllocSize = 65536;
 PolygonArrayEntry* polygonArray = NULL;// contains the polygon data from DrawPolygon, waiting to be processed
 int polygonArraySize = 0;
 UINT32* polygonIndexArray = NULL;// contains sorting pointers for polygonArray
-int polygonArrayAllocSize = 65536;
+INT32* polygonHashArray = NULL;// compact copy of polygon hashes for sorting
+int polygonArrayAllocSize = 500000;
 
 FOutVector* unsortedVertexArray = NULL;// contains unsorted vertices and texture coordinates from DrawPolygon
 int unsortedVertexArraySize = 0;
@@ -52,6 +53,7 @@ void HWR_StartBatching(void)
 		finalVertexIndexArray = malloc(finalVertexArrayAllocSize * 3 * sizeof(UINT32));
 		polygonArray = malloc(polygonArrayAllocSize * sizeof(PolygonArrayEntry));
 		polygonIndexArray = malloc(polygonArrayAllocSize * sizeof(UINT32));
+		polygonHashArray = malloc(polygonArrayAllocSize * sizeof(INT32));
 		unsortedVertexArray = malloc(unsortedVertexArrayAllocSize * sizeof(FOutVector));
 	}
 
@@ -94,6 +96,7 @@ void HWR_ProcessPolygon(FSurfaceInfo *pSurf, FOutVector *pOutVerts, FUINT iNumPt
 			// also need to redo the index array, dont need to copy it though
 			free(polygonIndexArray);
 			polygonIndexArray = malloc(polygonArrayAllocSize * sizeof(UINT32));
+			polygonHashArray = realloc(polygonHashArray, polygonArrayAllocSize * sizeof(INT32));
 		}
 
 		while (unsortedVertexArraySize + (int)iNumPts > unsortedVertexArrayAllocSize)
@@ -145,6 +148,7 @@ void HWR_ProcessPolygon(FSurfaceInfo *pSurf, FOutVector *pOutVerts, FUINT iNumPt
 			// remove the sign bit to ensure that skybox and horizon line comes first.
 			polygonArray[polygonArraySize-1].hash = (hash & INT32_MAX);
 		}
+		polygonHashArray[polygonArraySize-1] = polygonArray[polygonArraySize-1].hash;
 
 		memcpy(&unsortedVertexArray[unsortedVertexArraySize], pOutVerts, iNumPts * sizeof(FOutVector));
 		unsortedVertexArraySize += iNumPts;
@@ -160,9 +164,9 @@ static int comparePolygons(const void *p1, const void *p2)
 {
 	unsigned int index1 = *(const unsigned int*)p1;
 	unsigned int index2 = *(const unsigned int*)p2;
-	PolygonArrayEntry* poly1 = &polygonArray[index1];
-	PolygonArrayEntry* poly2 = &polygonArray[index2];
-	return poly1->hash - poly2->hash;
+	INT32 hash1 = polygonHashArray[index1];
+	INT32 hash2 = polygonHashArray[index2];
+	return (hash1 > hash2) - (hash1 < hash2);
 }
 
 // This function organizes the geometry collected by HWR_ProcessPolygon calls into batches and uses

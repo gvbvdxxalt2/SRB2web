@@ -15,7 +15,8 @@ cd web-emscripten-wasm-node
 emcmake cmake .. \
     --log-level=VERBOSE \
     -DEMSCRIPTEN=1 \
-    -DCMAKE_TOOLCHAIN_FILE="$EM_TOOLCHAIN" \
+    -DCMAKE_TOOLCHAIN_FILE="$ROOT_DIR/libs/vcpkg/scripts/buildsystems/vcpkg.cmake" \
+    -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE="$EM_TOOLCHAIN" \
     -DCMAKE_C_COMPILER="$ROOT_DIR/emsdk/upstream/emscripten/emcc" \
     -DCMAKE_CXX_COMPILER="$ROOT_DIR/emsdk/upstream/emscripten/em++" \
     -DCMAKE_BUILD_TYPE=Release \
