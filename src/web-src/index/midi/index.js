@@ -12,6 +12,20 @@ const MIDI_PLAYER = {
     NONE: 0,
 };
 
+const MIDI_ACCESS_OPTIONS = {
+    //sysex: true,
+};
+
+const SF2_DIRECTORIES = [
+    //List of directories to check when finding SF2 files.
+    //Ones highest take priority.
+    "/addons/userdata/sf2/",
+    "/addons/userdata/",
+    "/home/web_user/",
+    "/sf2/",
+    "/"
+];
+
 const BUFFER_SIZE = 400;
 
 SpessaLog.setLogLevel(true, true, true);
@@ -144,6 +158,30 @@ class SRB2WebMidi {
         }
     }
 
+    searchForSoundfont(sourcePath) {
+        var pathSplitter = "/";
+
+        for (var searchPath of SF2_DIRECTORIES) {
+            var sf2Path = searchPath.split(pathSplitter).concat(sourcePath.split(pathSplitter)).filter((p) => !!p).join(pathSplitter);
+            if (!sf2Path.startsWith("/")) {
+                sf2Path = "/" + sf2Path;
+            }
+
+            var exists = false;
+            try{
+                exists = !!FS.analyzePath(sf2Path).exists;
+            }catch(e){}
+
+            if (exists) {
+                try{
+                    return FS.readFile(sf2Path);
+                }catch(e){}
+            }
+        }
+
+        return null;
+    }
+
     async handleSoundfontPath(newSoundfontPath) {
         var targetSoundfontPath = newSoundfontPath;
         if (!newSoundfontPath.startsWith("/")) {
@@ -162,22 +200,21 @@ class SRB2WebMidi {
         var mod = this.module;
         var FS = mod.FS;
         this.loadingSoundfont = true;
-        if (!FS.analyzePath(targetSoundfontPath).exists) {
-            this.loadingSoundfont = false;
-            return;
-        }
         this.soundfontPath = targetSoundfontPath;
-        try{
-            var sf = FS.readFile(targetSoundfontPath);
-        }catch(e){
+        var sf = this.searchForSoundfont(targetSoundfontPath);
+        if (!sf) {
             this.loadingSoundfont = false;
             return;
         }
 
         try{
+            synth.soundBankManager.deleteSoundBank("main");
+        }catch(e){}
+        try{
             synth.soundBankManager.addSoundBank(
                 SoundBankLoader.fromArrayBuffer(sf.buffer || sf),
-                "main"
+                "main",
+                true
             );
             await synth.ready;
         }catch(e){
@@ -203,7 +240,7 @@ class SRB2WebMidi {
         }
         this.externalMidiInitialized = true;
         try{
-            this.midiAccess = await navigator.requestMIDIAccess();
+            this.midiAccess = await navigator.requestMIDIAccess(MIDI_ACCESS_OPTIONS);
         }catch(e){
             this.externalMidiInitialized = false;
             console.error(`Midi Access Error! `,e);
@@ -216,6 +253,7 @@ class SRB2WebMidi {
             return;
         }
         this.midiOutputs = this.midiAccess.outputs;
+        this.externalMidiInitialized = true;
     }
 
     handleSeqEvent({type, data}) {
@@ -224,6 +262,9 @@ class SRB2WebMidi {
         if (type == "midiMessage") {
             var message = data.message;
             var outputNum = data.channelOffset;
+            if (message[0] === 0xF0) {
+                return;
+            }
             switch (activePlayer) {
                 case (MIDI_PLAYER.NATIVE): {
                     if (!this.midiOutputs) {
@@ -317,6 +358,7 @@ class SRB2WebMidi {
             seq.pause();
         }
         seq.loadNewSongList([]);
+
     }
 
     SetVolume(volume) {
