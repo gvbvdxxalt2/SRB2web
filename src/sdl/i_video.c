@@ -1539,7 +1539,7 @@ static SDL_bool Impl_CreateContext(void)
 				setenv("LIBGL_SPRITE", "1", 1);
 				setenv("LIBGL_TEXREMAP", "1", 1);
 				setenv("LIBGL_ACCEL", "1", 1);
-				setenv("LIBGL_FINISH", "1", 1);
+				setenv("LIBGL_FINISH", "0", 1);
 
 				initialize_gl4es();
 

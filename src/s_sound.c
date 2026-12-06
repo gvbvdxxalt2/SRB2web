@@ -31,6 +31,11 @@
 #include "m_cond.h" // for conditionsets
 #include "lua_hook.h" // MusicChange hook
 
+#ifdef EMSCRIPTEN
+extern void WebMidi_SetSoundfontPath(char* soundfont_path);
+extern void WebMidi_SetMidiPlayer(char* midiplayer);
+#endif
+
 #ifdef HW3SOUND
 // 3D Sound Interface
 #include "hardware/hw3sound.h"

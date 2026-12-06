@@ -17,6 +17,14 @@
     "filename": "music.pk3"
   },
   {
+    "url": "assets/sf2/arachno.sfArk",
+    "filename": "sf2/arachno.sfArk"
+  },
+  {
+    "url": "assets/sf2/chaos-v20.sf2",
+    "filename": "sf2/chaos-v20.sf2"
+  },
+  {
     "url": "assets/srb2.pk3",
     "filename": "srb2.pk3"
   },

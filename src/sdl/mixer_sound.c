@@ -9,6 +9,10 @@
 /// \file
 /// \brief SDL Mixer interface for sound
 
+#ifdef EMSCRIPTEN
+#include <emscripten.h>
+#endif
+
 #ifdef HAVE_GME
 #ifdef HAVE_ZLIB
 #ifndef _MSC_VER
@@ -49,11 +53,7 @@
 #pragma warning(default : 4214 4244)
 #endif
 
-#ifdef HAVE_MIXERX
-#include "SDL_mixer_ext.h"
-#else
 #include "SDL_mixer.h"
-#endif
 
 /* This is the version number macro for the current SDL_mixer version: */
 #ifndef SDL_MIXER_COMPILEDVERSION
@@ -124,6 +124,22 @@ static size_t probesize;
 static int result;
 #endif
 
+#ifdef EMSCRIPTEN
+static boolean is_web_midi_active = false;
+static boolean is_web_midi_callback_active = false;
+static char *current_midi_data = NULL;
+static size_t current_midi_data_len = 0;
+extern void WebMidi_SetSoundfontPath(char* soundfont_path);
+extern void WebMidi_SetMidiPlayer(int midiplayer);
+extern void WebMidi_LoadMidi(const char* data, size_t size, float loopPoint);
+extern void WebMidi_Play(bool isLooped, float loop_point);
+extern void WebMidi_Pause(void);
+extern void WebMidi_Resume(void);
+extern void WebMidi_SetVolume(UINT32 midi_volume);
+extern void WebMidi_Halt(void);
+extern UINT32 WebMidi_GetPlaybackProgress(void);
+#endif
+
 #ifdef HAVE_MIXERX
 static void Midiplayer_Onchange(void)
 {
@@ -132,26 +148,9 @@ static void Midiplayer_Onchange(void)
 	if (I_SongType() != MU_NONE && I_SongType() != MU_MID_EX && I_SongType() != MU_MID)
 		return;
 
-	if (Mix_GetMidiPlayer() != cv_midiplayer.value)
-	{
-		if (Mix_SetMidiPlayer(cv_midiplayer.value)) // <> 0 means error
-			CONS_Alert(CONS_ERROR, "Midi player error: %s\n", Mix_GetError());
-		else
-			restart = true;
-	}
-
-	if (!Mix_GetSoundFonts() || stricmp(Mix_GetSoundFonts(), cv_midisoundfontpath.string))
-	{
-		if (!Mix_SetSoundFonts(cv_midisoundfontpath.string)) // == 0 means error
-			CONS_Alert(CONS_ERROR, "Sound font error: %s\n", Mix_GetError());
-		else
-			restart = true;
-	}
-#if SDL_MIXER_VERSION_ATLEAST(2,5,0)
-	Mix_SetTimidityCfg(cv_miditimiditypath.string);
-#else
-	Mix_Timidity_addToPathList(cv_miditimiditypath.string);
-#endif
+	WebMidi_SetMidiPlayer(cv_midiplayer.value);
+	WebMidi_SetSoundfontPath(cv_midisoundfontpath.string);
+	restart = true;
 
 	if (restart)
 		S_StartEx(true);
@@ -159,60 +158,19 @@ static void Midiplayer_Onchange(void)
 
 static void MidiSoundfontPath_Onchange(void)
 {
-	if (Mix_GetMidiPlayer() != MIDI_Fluidsynth || (I_SongType() != MU_NONE && I_SongType() != MU_MID_EX))
-		return;
-
-	if (!Mix_GetSoundFonts() || stricmp(Mix_GetSoundFonts(), cv_midisoundfontpath.string))
-	{
-		char *miditoken;
-		char *source = strdup(cv_midisoundfontpath.string);
-		boolean proceed = true;
-		// check if file exists; menu calls this method at every keystroke
-
-		// get first token
-		miditoken = strtok(source, ";");
-
-		while (miditoken != NULL)
-		{
-			SDL_RWops *rw = SDL_RWFromFile(miditoken, "r");
-			if (rw != NULL)
-				SDL_RWclose(rw);
-			else
-			{
-				proceed = false;
-				break;
-			}
-			miditoken = strtok(NULL, ";");
-		}
-
-		free(source);
-
-		if (proceed)
-		{
-			if (!Mix_SetSoundFonts(cv_midisoundfontpath.string))
-				CONS_Alert(CONS_ERROR, "Sound font error: %s\n", Mix_GetError());
-			else
-				S_StartEx(true);
-		}
-	}
+	WebMidi_SetSoundfontPath(cv_midisoundfontpath.string);
+	S_StartEx(true);
 }
 
 // make sure that s_sound.c does not already verify these
 // which happens when: defined(HAVE_MIXERX) && !defined(HAVE_MIXER)
 static CV_PossibleValue_t midiplayer_cons_t[] = {
-	{MIDI_ADLMIDI,    "ADLMIDI"},
-	{MIDI_OPNMIDI,    "OPNMIDI"},
-	{MIDI_Timidity,   "Timidity"},
-	{MIDI_Fluidsynth, "Fluidsynth"},
-#if SDL_MIXER_VERSION_ATLEAST(2,6,0)
-	{MIDI_EDMIDI,     "EDMIDI"},
-#endif
-	{MIDI_Native,     "Native"},
-	{MIDI_ANY,        "Any"},
+	{1,    "Spessasynth"},
+	{2,     "Native"},
 	{0,               NULL}
 };
-consvar_t cv_midiplayer = CVAR_INIT ("midiplayer", "OPNMIDI" /*MIDI_OPNMIDI*/, CV_CALL|CV_NOINIT|CV_SAVE, midiplayer_cons_t, Midiplayer_Onchange);
-consvar_t cv_midisoundfontpath = CVAR_INIT ("midisoundfont", "sf2/8bitsf.SF2", CV_CALL|CV_NOINIT|CV_SAVE, NULL, MidiSoundfontPath_Onchange);
+consvar_t cv_midiplayer = CVAR_INIT ("midiplayer", "Spessasynth" /*MIDI_OPNMIDI*/, CV_CALL|CV_NOINIT|CV_SAVE, midiplayer_cons_t, Midiplayer_Onchange);
+consvar_t cv_midisoundfontpath = CVAR_INIT ("midisoundfont", "sf2/chaos-v20.sf2", CV_CALL|CV_NOINIT|CV_SAVE, NULL, MidiSoundfontPath_Onchange);
 consvar_t cv_miditimiditypath = CVAR_INIT ("midisoundbank", "./timidity", CV_SAVE, NULL, NULL);
 #endif
 
@@ -297,15 +255,11 @@ void I_StartupSound(void)
 	music = NULL;
 	music_volume = sfx_volume = 0;
 
-#ifdef HAVE_MIXERX
-	Mix_SetMidiPlayer(cv_midiplayer.value);
-	Mix_SetSoundFonts(cv_midisoundfontpath.string);
-#if SDL_MIXER_VERSION_ATLEAST(2,5,0)
-	Mix_SetTimidityCfg(cv_miditimiditypath.string);
-#else
-	Mix_Timidity_addToPathList(cv_miditimiditypath.string);
-#endif
-#endif
+	#ifdef HAVE_MIXERX
+	WebMidi_SetMidiPlayer(cv_midiplayer.value);
+	WebMidi_SetSoundfontPath(cv_midisoundfontpath.string);
+	#endif
+
 #if SDL_MIXER_VERSION_ATLEAST(1,2,11)
 	Mix_Init(MIX_INIT_FLAC|MIX_INIT_MP3|MIX_INIT_OGG|MIX_INIT_MOD);
 #endif
@@ -706,6 +660,13 @@ static void music_loop(void)
 {
 	if (is_looping)
 	{
+		#ifdef HAVE_MIXERX
+			if (is_web_midi_active) {
+				music_bytes = (UINT32)(loop_point*44100.0L*4); //assume 44.1khz, 4-byte length (see I_GetSongPosition)
+				WebMidi_Play(true, loop_point);
+				return;
+			}
+		#endif
 		Mix_PlayMusic(music, 0);
 		Mix_SetMusicPosition(loop_point);
 		music_bytes = (UINT32)(loop_point*44100.0L*4); //assume 44.1khz, 4-byte length (see I_GetSongPosition)
@@ -721,6 +682,21 @@ static void music_loop(void)
 		I_StopSong();
 	}
 }
+
+#ifdef EMSCRIPTEN
+#ifdef HAVE_MIXERX
+// Allow JavaScript to call this back when MIDI loops or ends
+EMSCRIPTEN_KEEPALIVE
+void WebMidi_MusicFinishedCallback(void)
+{
+	if (!is_web_midi_active || !is_web_midi_callback_active) {
+		return;
+	}
+	is_web_midi_callback_active = false;
+	music_loop();
+}
+#endif
+#endif
 
 static UINT32 music_fade(UINT32 interval, void *param)
 {
@@ -739,7 +715,15 @@ static UINT32 music_fade(UINT32 interval, void *param)
 	else if ((fading_timer -= 10) <= 0)
 	{
 		internal_volume = fading_target;
+		#ifdef HAVE_MIXERX
+		if(is_web_midi_active) {
+			WebMidi_SetVolume(get_real_volume(music_volume));
+		} else {
+			Mix_VolumeMusic(get_real_volume(music_volume));
+		}
+		#else
 		Mix_VolumeMusic(get_real_volume(music_volume));
+		#endif
 		I_StopFadingSong();
 		do_fading_callback();
 		return 0;
@@ -752,7 +736,15 @@ static UINT32 music_fade(UINT32 interval, void *param)
 			internal_volume = max(min(internal_volume, fading_source - FixedMul(delta, factor)), fading_target);
 		else if (fading_target > fading_source)
 			internal_volume = min(max(internal_volume, fading_source + FixedMul(delta, factor)), fading_target);
+		#ifdef HAVE_MIXERX
+		if(is_web_midi_active) {
+			WebMidi_SetVolume(get_real_volume(music_volume));
+		} else {
+			Mix_VolumeMusic(get_real_volume(music_volume));
+		}
+		#else
 		Mix_VolumeMusic(get_real_volume(music_volume));
+		#endif
 		return interval;
 	}
 }
@@ -834,17 +826,20 @@ musictype_t I_SongType(void)
 	if (openmpt_mhandle)
 		return MU_MOD_EX;
 #endif
+	#ifdef EMSCRIPTEN
+	#ifdef HAVE_MIXERX
+	else if (is_web_midi_active)
+	{
+		if (cv_midiplayer.value != 2) {
+			return MU_MID_EX;
+		} else {
+			return MU_MID;
+		}
+	}
+	#endif
+	#endif
 	if (!music)
 		return MU_NONE;
-	else if (Mix_GetMusicType(music) == MUS_MID)
-	{
-#ifdef HAVE_MIXERX
-		if (Mix_GetMidiPlayer() != MIDI_Native)
-			return MU_MID_EX;
-		else
-#endif
-		return MU_MID;
-	}
 	else if (Mix_GetMusicType(music) == MUS_MOD || Mix_GetMusicType(music) == MUS_MODPLUG)
 		return MU_MOD;
 	else if (Mix_GetMusicType(music) == MUS_MP3 || Mix_GetMusicType(music) == MUS_MP3_MAD)
@@ -856,6 +851,9 @@ musictype_t I_SongType(void)
 boolean I_SongPlaying(void)
 {
 	return (
+		#ifdef HAVE_MIXERX
+		is_web_midi_active ||
+		#endif
 #ifdef HAVE_GME
 		(I_SongType() == MU_GME && gme) ||
 #endif
@@ -1088,6 +1086,14 @@ boolean I_SetSongPosition(UINT32 position)
 
 UINT32 I_GetSongPosition(void)
 {
+
+	#ifdef HAVE_MIXERX
+	if (is_web_midi_active || I_SongType() == MU_MID)
+    {
+        return (UINT32)WebMidi_GetPlaybackProgress();
+    }
+	#endif
+
 #ifdef HAVE_GME
 	if (gme)
 	{
@@ -1155,6 +1161,29 @@ boolean I_LoadSong(char *data, size_t len)
 	const size_t key3len = strlen(key3);
 	char *p = data;
 	SDL_RWops *rw;
+	bool is_midi = false;
+
+	if (len >= 4 && 
+        (UINT8)data[0] == 'M' && 
+        (UINT8)data[1] == 'T' && 
+        (UINT8)data[2] == 'h' && 
+        (UINT8)data[3] == 'd')
+    {
+		is_midi = true;
+	}
+
+	#if 0
+	if (is_midi) {
+		if (current_midi_data_len == len && current_midi_data != NULL)
+		{
+			if (memcmp(current_midi_data, data, len) == 0)
+			{
+				// Exact content match! Skip reloading entirely.
+				return true;
+			}
+		}
+	}
+	#endif
 
 	if (music
 #ifdef HAVE_GME
@@ -1163,11 +1192,72 @@ boolean I_LoadSong(char *data, size_t len)
 #ifdef HAVE_OPENMPT
 		|| openmpt_mhandle
 #endif
+#ifdef HAVE_MIXERX
+		|| is_web_midi_active
+#endif
 	)
 		I_UnloadSong();
 
 	// always do this whether or not a music already exists
 	var_cleanup();
+
+	#ifdef HAVE_MIXERX
+
+    if (is_midi)
+    {
+		loop_point = 0.0f;
+		song_length = 0.0f;
+
+		while ((UINT32)(p - data) < len)
+		{
+			if (fpclassify(loop_point) == FP_ZERO && !strncmp(p, key1, key1len))
+			{
+				p += key1len; // skip LOOP
+				if (!strncmp(p, key2, key2len)) // is it LOOPPOINT=?
+				{
+					p += key2len; // skip POINT=
+					loop_point = (float)((44.1L+atoi(p)) / 44100.0L);
+				}
+				else if (!strncmp(p, key3, key3len)) // is it LOOPMS=?
+				{
+					p += key3len; // skip MS=
+					loop_point = (float)(atoi(p) / 1000.0L);
+				}
+			}
+
+			if (fpclassify(loop_point) != FP_ZERO)
+				break;
+			else
+				p++;
+		}
+
+		if (current_midi_data)
+		{
+			Z_Free(current_midi_data);
+			current_midi_data = NULL;
+		}
+
+		current_midi_data_len = len;
+		current_midi_data = Z_Malloc(len, PU_STATIC, NULL);
+		memcpy(current_midi_data, data, len);
+
+        // Forward raw bytes and parsed loop point to JavaScript
+        WebMidi_LoadMidi(data, len, loop_point);
+		is_web_midi_active = true;
+
+		WebMidi_SetVolume(get_real_volume(music_volume));
+
+		if (music)
+		{
+			Mix_FreeMusic(music);
+			music = NULL;
+		}
+        return true;
+    }
+
+	is_web_midi_active = false;
+
+	#endif
 
 #ifdef HAVE_GME
 	if ((UINT8)data[0] == 0x1F
@@ -1219,15 +1309,8 @@ boolean I_LoadSong(char *data, size_t len)
 #endif
 
 #ifdef HAVE_MIXERX
-	if (Mix_GetMidiPlayer() != cv_midiplayer.value)
-		Mix_SetMidiPlayer(cv_midiplayer.value);
-	if (!Mix_GetSoundFonts() || stricmp(Mix_GetSoundFonts(), cv_midisoundfontpath.string))
-		Mix_SetSoundFonts(cv_midisoundfontpath.string);
-#if SDL_MIXER_VERSION_ATLEAST(2,5,0)
-	Mix_SetTimidityCfg(cv_miditimiditypath.string);
-#else
-	Mix_Timidity_addToPathList(cv_miditimiditypath.string); // this overwrites previous custom path
-#endif
+	WebMidi_SetMidiPlayer(cv_midiplayer.value);
+	WebMidi_SetSoundfontPath(cv_midisoundfontpath.string);
 #endif
 
 #ifdef HAVE_OPENMPT
@@ -1331,6 +1414,20 @@ void I_UnloadSong(void)
 
 boolean I_PlaySong(boolean looping)
 {
+	#ifdef HAVE_MIXERX
+	is_web_midi_callback_active = false;
+	if (is_web_midi_active) {
+		is_looping = looping;
+		if (looping) {
+			is_web_midi_callback_active = true;
+		}
+		I_SetMusicVolume(music_volume);
+
+		WebMidi_Play(false, loop_point);
+		return true;
+	}
+	#endif
+
 #ifdef HAVE_GME
 	if (gme)
 	{
@@ -1397,6 +1494,12 @@ void I_StopSong(void)
 	if (!fading_nocleanup)
 		I_StopFadingSong();
 
+	#ifdef HAVE_MIXERX
+	if (is_web_midi_active) {
+		WebMidi_Halt();
+		is_web_midi_active = false;
+	}
+	#endif
 #ifdef HAVE_GME
 	if (gme)
 	{
@@ -1429,7 +1532,15 @@ void I_PauseSong(void)
 	if(I_SongType() != MU_GME && I_SongType() != MU_MOD && I_SongType() != MU_MID)
 		Mix_UnregisterEffect(MIX_CHANNEL_POST, count_music_bytes);
 
+	#ifdef HAVE_MIXERX
+	if (is_web_midi_active) {
+		WebMidi_Pause();
+	} else {
+		Mix_PauseMusic();
+	}
+	#else
 	Mix_PauseMusic();
+	#endif
 	songpaused = true;
 }
 
@@ -1447,7 +1558,15 @@ void I_ResumeSong(void)
 			CONS_Alert(CONS_WARNING, "Error registering SDL music position counter: %s\n", Mix_GetError());
 	}
 
+	#ifdef HAVE_MIXERX
+	if (is_web_midi_active) {
+		WebMidi_Resume();
+	} else {
+		Mix_ResumeMusic();
+	}
+	#else
 	Mix_ResumeMusic();
+	#endif
 	songpaused = false;
 }
 
@@ -1465,7 +1584,15 @@ void I_SetMusicVolume(UINT8 volume)
 #endif
 		music_volume = volume;
 
+	#ifdef HAVE_MIXERX
+	if(is_web_midi_active) {
+		WebMidi_SetVolume(get_real_volume(music_volume));
+	} else {
+		Mix_VolumeMusic(get_real_volume(music_volume));
+	}
+	#else
 	Mix_VolumeMusic(get_real_volume(music_volume));
+	#endif
 }
 
 boolean I_SetSongTrack(INT32 track)
@@ -1527,7 +1654,15 @@ void I_SetInternalMusicVolume(UINT8 volume)
 	internal_volume = volume;
 	if (!I_SongPlaying())
 		return;
+	#ifdef HAVE_MIXERX
+	if(is_web_midi_active) {
+		WebMidi_SetVolume(get_real_volume(music_volume));
+	} else {
+		Mix_VolumeMusic(get_real_volume(music_volume));
+	}
+	#else
 	Mix_VolumeMusic(get_real_volume(music_volume));
+	#endif
 }
 
 void I_StopFadingSong(void)

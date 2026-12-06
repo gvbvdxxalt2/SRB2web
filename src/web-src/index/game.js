@@ -14,6 +14,7 @@ var assetMode = "original";
 var launcherMain = elements.getGPId("launcherMain");
 var loaderMain = elements.getGPId("loaderMain");
 var resolutionChangeMethod = "safe";
+var SRB2WebMidi = require("./midi/");
 var jszip = require("jszip");
 
 var loadProgressMain = elements.getGPId("loadProgressMain");
@@ -269,6 +270,8 @@ async function initGame() {
 
     console.log("SyncFS done", err);
 
+    new SRB2WebMidi(Module);
+
     //Give some breathing room for the sync to complete before starting the game, seems to help with stability on some browsers.
     setTimeout(() => {
       Module.callMain(["-home", "/home/web_user"].concat(Module.arguments));
@@ -334,7 +337,7 @@ async function startGame(options = {}) {
   launcherMain.hidden = true;
   var { targetX, targetY } = getTargetSize();
 
-  Module.arguments = ["+gr_shaders", "0", "+gr_paletterendering", "0"];
+  Module.arguments = [];
   if (serverOpts) {
     Module.arguments.push("-server");
     if (serverOpts.dedicated) {
@@ -371,6 +374,7 @@ async function startGame(options = {}) {
       "Error loading the game, look in the console for full error. \n" + e,
     );
     console.error("SRB2 Load error: ", e);
+    loaderContent.textContent = "Load error! Refresh and try again.";
     return;
   }
 }

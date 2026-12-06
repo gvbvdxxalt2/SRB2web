@@ -151,6 +151,7 @@ target_link_options(SRB2SDL2 PRIVATE
     "--js-library=${CMAKE_SOURCE_DIR}/src/sdl/i_net_web.js" 
 	"--js-library=${CMAKE_SOURCE_DIR}/src/netcode/mserv_web.js" 
 	"--js-library=${CMAKE_SOURCE_DIR}/src/netcode/emscripten_serverinfo.js" 
+	"--js-library=${CMAKE_SOURCE_DIR}/src/sdl/webmidi.js"
 )
 
 ### target_compile_features(SRB2SDL2 PRIVATE c_std_23 cxx_std_17)
@@ -504,6 +505,6 @@ if(SRB2_CONFIG_ENABLE_CLANG_TIDY_CXX)
 	target_set_default_clang_tidy(SRB2SDL2 CXX "-*,clang-analyzer-*,modernize-*")
 endif()
 
-#ifdef EMSCRIPTEN
+if(EMSCRIPTEN)
     target_compile_definitions(SRB2SDL2 PRIVATE -DMASTERSERVER)
-#endif
+endif()

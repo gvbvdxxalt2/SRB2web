@@ -1125,6 +1125,11 @@ faye-websocket@^0.11.3:
   dependencies:
     websocket-driver ">=0.5.1"
 
+fflate@0.8.3:
+  version "0.8.3"
+  resolved "https://registry.yarnpkg.com/fflate/-/fflate-0.8.3.tgz#bc27d8eb30343d4d512abb03480202ce65d825fc"
+  integrity sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==
+
 fflate@^0.8.2:
   version "0.8.2"
   resolved "https://registry.npmjs.org/fflate/-/fflate-0.8.2.tgz"
@@ -2333,6 +2338,13 @@ spdy@^4.0.2:
     select-hose "^2.0.0"
     spdy-transport "^3.0.0"
 
+"spessasynth_core@https://github.com/gvbvdxxalt2/spessasynth_core.git":
+  version "4.4.15"
+  resolved "https://github.com/gvbvdxxalt2/spessasynth_core.git#dc467c920ee726bae44c7a98f2346e127e3afdf3"
+  dependencies:
+    fflate "0.8.3"
+    stb-vorbis latest
+
 "statuses@>= 1.4.0 < 2":
   version "1.5.0"
   resolved "https://registry.npmjs.org/statuses/-/statuses-1.5.0.tgz"
@@ -2342,6 +2354,11 @@ statuses@~2.0.1, statuses@~2.0.2:
   version "2.0.2"
   resolved "https://registry.npmjs.org/statuses/-/statuses-2.0.2.tgz"
   integrity sha512-DvEy55V3DB7uknRo+4iOGT5fP1slR8wQohVdknigZPMpMstaKJQWhwiYBACJE3Ul2pTnATihhBYnRhZQHGBiRw==
+
+stb-vorbis@latest:
+  version "0.0.8"
+  resolved "https://registry.yarnpkg.com/stb-vorbis/-/stb-vorbis-0.0.8.tgz#f952ade7f40ca876bccc5babcac1db87891d4a71"
+  integrity sha512-Ie2aMUt/su9FkfDefNy0Zmbx1U3/UO8MQU0vpdPfrymgGL4DaWXt17aT6KX7ZjrpLHicij4x+e3pTtGQEP3duw==
 
 string_decoder@^1.1.1:
   version "1.3.0"

@@ -1,0 +1,332 @@
+
+var dialog = require("../../dialog.js");
+var { SoundBankLoader, SpessaLog, SpessaSynthProcessor, SpessaSynthSequencer, BasicMIDI } = require("spessasynth_core");
+var _AUDIO_WORKLET = require("!!raw-loader!./audio-worklet.js");
+const AUDIO_WORKLET = _AUDIO_WORKLET.default || _AUDIO_WORKLET;
+const AUDIO_WORKLET_NAME = "spessasynth-processor";
+
+const MIDI_PLAYER = {
+    SYNTH: 1,
+    NATIVE: 2,
+    
+    NONE: 0,
+};
+
+const BUFFER_SIZE = 400;
+
+SpessaLog.setLogLevel(true, true, true);
+
+class SRB2WebMidi {
+    constructor (moduleobj) {
+        this.module = moduleobj;
+        this.synth = null;
+        this.seq = null;
+        this.audioContext = null;
+        this.loadingSoundfont = false;
+        this.soundfontPath = null;
+        this.loopPoint = -1;
+        this.looped = false;
+        this.sentLoopCallback = false;
+        this.gainEffect = 1;
+        this.activePlayer = null;
+        this.didLoop = false;
+        this.midiAccess = null;
+        this.midiOutputs = null;
+        this.externalMidiInitialized = false;
+        this.initModule();
+        this.initContext();
+        this.initSynth();
+    }
+
+    initModule() {
+        var mod = this.module;
+
+        mod.MidiOn_SetSoundfontPath = this.SetSoundfontPath.bind(this);
+        mod.MidiOn_SetMidiPlayer = this.SetMidiPlayer.bind(this);
+        mod.MidiOn_LoadMidi = this.LoadMidi.bind(this);
+        mod.MidiOn_Play = this.Play.bind(this);
+        mod.MidiOn_Pause = this.Pause.bind(this);
+        mod.MidiOn_Resume = this.Resume.bind(this);
+        mod.MidiOn_SetVolume = this.SetVolume.bind(this);
+        mod.MidiOn_HandleGetProgress = this.GetPlaybackProgress.bind(this);
+        mod.MidiOn_Halt = this.Halt.bind(this);
+    }
+
+    initSynth() {
+        if (this.synth) {
+            return;
+        }
+
+        var synth = new SpessaSynthProcessor(this.audioContext.sampleRate, {
+            maxBufferSize: BUFFER_SIZE,
+        });
+        this.synth = synth;
+
+        var seq = new SpessaSynthSequencer(synth);
+        seq.onEventCall = this.handleSeqEvent.bind(this);
+        seq.externalMIDIPlayback = true; //I'd rather send the controls directly through the events.
+        this.seq = seq;
+    }
+
+    async initContext() {
+        if (this.audioContext) {
+            try{
+                this.audioContext.close();
+            }catch(e){}
+        }
+        if (this.workletNode) {
+
+        }
+        var audioContext = new AudioContext();
+        this.audioContext = audioContext;
+        
+        setTimeout(() => {
+            if (audioContext.state !== "running") {
+                this.initContext();
+            }
+        },1000);
+
+        var workletBlob = new Blob([AUDIO_WORKLET], { type: 'application/javascript' });
+        
+        var workletUrl = URL.createObjectURL(workletBlob);
+        await audioContext.audioWorklet.addModule(workletUrl);
+        URL.revokeObjectURL(workletUrl);
+
+        var workletNode = new AudioWorkletNode(audioContext, AUDIO_WORKLET_NAME);
+        workletNode.connect(audioContext.destination);
+        this.workletNode = workletNode;
+
+        workletNode.port.onmessage = this.handleNodeMessage.bind(this);
+    }
+
+    handleNodeMessage(event) {
+        if (!this.workletNode || !this.synth || !this.seq) {
+            return;
+        }
+
+        var port = this.workletNode.port;
+        var synth = this.synth;
+        var seq = this.seq;
+        var mod = this.module;
+
+        seq.processTick();
+        this.didLoop = false;
+        var bufferSize = BUFFER_SIZE;
+        if (this.activePlayer == MIDI_PLAYER.NATIVE) {
+            bufferSize = 50; //Smaller so that events are fired quicker.
+        }
+        var left = new Float32Array(bufferSize);
+        var right = new Float32Array(bufferSize);
+        synth.process(left,right);
+
+        //Apply SRB2's requested gain volume effect.
+        var i = 0;
+        var gain = this.gainEffect;
+        if (this.activePlayer == MIDI_PLAYER.NATIVE) {
+            gain = 0; //Entirely disable volume, so that native midi is seamless.
+        }
+        while (i < BUFFER_SIZE) {
+            left[i] = left[i] * gain;
+            right[i] = right[i] * gain;
+            i += 1;
+        }
+        
+        port.postMessage([left,right]);
+        var loopNow = seq.currentTime >= seq.duration;
+        if (!this.sentLoopCallback && loopNow) {
+            this.sentLoopCallback = true;
+            mod.ccall("WebMidi_MusicFinishedCallback", "void", [], []);
+        }
+        if (loopNow && this.looped) {
+            seq.currentTime = this.loopPoint;
+            seq.play();
+            seq.isFinished = false;
+        }
+    }
+
+    async handleSoundfontPath(newSoundfontPath) {
+        var targetSoundfontPath = newSoundfontPath;
+        if (!newSoundfontPath.startsWith("/")) {
+            targetSoundfontPath = "/"+targetSoundfontPath;
+        }
+        if (this.soundfontPath == targetSoundfontPath) {
+            return;
+        }
+        if (!this.synth) {
+            return;
+        }
+        if (this.loadingSoundfont) {
+            return;
+        }
+        var synth = this.synth;
+        var mod = this.module;
+        var FS = mod.FS;
+        this.loadingSoundfont = true;
+        if (!FS.analyzePath(targetSoundfontPath).exists) {
+            this.loadingSoundfont = false;
+            return;
+        }
+        this.soundfontPath = targetSoundfontPath;
+        try{
+            var sf = FS.readFile(targetSoundfontPath);
+        }catch(e){
+            this.loadingSoundfont = false;
+            return;
+        }
+
+        try{
+            synth.soundBankManager.addSoundBank(
+                SoundBankLoader.fromArrayBuffer(sf.buffer || sf),
+                "main"
+            );
+            await synth.ready;
+        }catch(e){
+            dialog.alert("Soundfont error "+e);
+        }
+        this.loadingSoundfont = false;
+    }
+
+    handleSongData(midiContent) {
+        try{
+            var seq = this.seq;
+            seq.pause();
+            var midi = BasicMIDI.fromArrayBuffer(midiContent);
+            seq.loadNewSongList([midi]);
+        }catch(e){
+            dialog.alert(`MIDI Load error: ${e}`);
+        }
+    }
+
+    async initWebMidi() {
+        if (this.externalMidiInitialized) {
+            return;
+        }
+        this.externalMidiInitialized = true;
+        try{
+            this.midiAccess = await navigator.requestMIDIAccess();
+        }catch(e){
+            this.externalMidiInitialized = false;
+            console.error(`Midi Access Error! `,e);
+            return;
+        }
+
+        var outputs = Array.from(this.midiAccess.outputs.values());
+        if (outputs.length == 0) {
+            console.warn("No MIDI output devices found.");
+            return;
+        }
+        this.midiOutputs = this.midiAccess.outputs;
+    }
+
+    handleSeqEvent({type, data}) {
+        var activePlayer = this.activePlayer;
+        var synth = this.synth;
+        if (type == "midiMessage") {
+            var message = data.message;
+            var outputNum = data.channelOffset;
+            switch (activePlayer) {
+                case (MIDI_PLAYER.NATIVE): {
+                    if (!this.midiOutputs) {
+                        return;
+                    }
+                    var midiOutput = this.midiOutputs.get(outputNum) || this.midiOutputs.values().next().value;
+                    if (!midiOutput) {
+                        return;
+                    }
+                    midiOutput.send(message);
+                    break;
+                }
+                case (MIDI_PLAYER.SYNTH): {
+                    synth.processMessage(message);
+                    break;
+                }
+            }
+        }
+    }
+
+    SetSoundfontPath(soundfontPath) {
+        this.handleSoundfontPath(soundfontPath);
+    }
+
+    SetMidiPlayer(midiPlayer) {
+        if (this.activePlayer == midiPlayer) {
+            return;
+        }
+        var mod = this.module;
+        var seq = this.seq;
+        var synth = this.synth;
+
+        switch (midiPlayer) {
+            case (MIDI_PLAYER.NATIVE): {
+                synth.stopAll();
+                synth.reset();
+                this.initWebMidi();
+                break;
+            }
+            case (MIDI_PLAYER.SYNTH): {
+                synth.stopAll();
+                synth.reset();
+                break;
+            }
+        }
+
+        this.activePlayer = midiPlayer;
+    }
+
+    LoadMidi(data_ptr, size, loopPoint) {
+        var mod = this.module;
+        var content = new Uint8Array(mod.HEAPU8.slice(data_ptr, data_ptr + size));
+        this.handleSongData(content.buffer);
+        this.sentLoopCallback = false;
+        this.loopPoint = loopPoint;
+    }
+
+    /*
+        This provides loop point as second argument,
+        but we don't even need it because we already have it.
+    */
+    Play(isLooped) {
+        var seq = this.seq;
+        if (seq.paused) {
+            seq.play();
+        }
+
+        this.looped = !!isLooped;
+        if (this.looped) {
+            seq.setTimeTo(this.loopPoint);
+        }
+    }
+
+    Pause() {
+        var seq = this.seq;
+        if (!seq.paused) {
+            seq.pause();
+        }
+    }
+
+    Resume() {
+        var seq = this.seq;
+        if (seq.paused) {
+            seq.play();
+        }
+    }
+
+    Halt() {
+        var seq = this.seq;
+        if (!seq.paused) {
+            seq.pause();
+        }
+        seq.loadNewSongList([]);
+    }
+
+    SetVolume(volume) {
+        //SRB2 uses mixer volume, a value between 0 to 128, 128 being 100% volume.
+        this.gainEffect = (volume / 128) * (200 / 100); //Add an additional 50% so that the quiet soundfonts can have volume boost.
+    }
+
+    GetPlaybackProgress() {
+        return this.seq.currentTime;
+    }
+}
+
+module.exports = SRB2WebMidi;
