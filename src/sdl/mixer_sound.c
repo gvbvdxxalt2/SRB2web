@@ -127,8 +127,8 @@ static int result;
 #ifdef EMSCRIPTEN
 static boolean is_web_midi_active = false;
 static boolean is_web_midi_callback_active = false;
-static char *current_midi_data = NULL;
-static size_t current_midi_data_len = 0;
+//static char *current_midi_data = NULL;
+//static size_t current_midi_data_len = 0;
 extern void WebMidi_SetSoundfontPath(char* soundfont_path);
 extern void WebMidi_SetMidiPlayer(int midiplayer);
 extern void WebMidi_LoadMidi(const char* data, size_t size, float loopPoint);
@@ -1231,7 +1231,7 @@ boolean I_LoadSong(char *data, size_t len)
 				p++;
 		}
 
-		if (current_midi_data)
+		/*if (current_midi_data)
 		{
 			Z_Free(current_midi_data);
 			current_midi_data = NULL;
@@ -1239,7 +1239,7 @@ boolean I_LoadSong(char *data, size_t len)
 
 		current_midi_data_len = len;
 		current_midi_data = Z_Malloc(len, PU_STATIC, NULL);
-		memcpy(current_midi_data, data, len);
+		memcpy(current_midi_data, data, len);*/
 
         // Forward raw bytes and parsed loop point to JavaScript
         WebMidi_LoadMidi(data, len, loop_point);

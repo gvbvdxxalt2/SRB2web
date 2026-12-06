@@ -256,6 +256,19 @@ class SRB2WebMidi {
         this.externalMidiInitialized = true;
     }
 
+    stopMidiNotes() {
+        var seq = this.seq;
+        var wasPlaying = !seq.paused;
+        seq.pause();
+        //Process two ticks to be safe.
+        seq.processTick();
+        seq.processTick();
+        if (wasPlaying) {
+            seq.play();
+            seq.processTick();
+        }
+    }
+
     handleSeqEvent({type, data}) {
         var activePlayer = this.activePlayer;
         var synth = this.synth;
@@ -293,9 +306,11 @@ class SRB2WebMidi {
         if (this.activePlayer == midiPlayer) {
             return;
         }
+
         var mod = this.module;
         var seq = this.seq;
         var synth = this.synth;
+        this.stopMidiNotes(); //Actually send stop commands properly.
 
         switch (midiPlayer) {
             case (MIDI_PLAYER.NATIVE): {
