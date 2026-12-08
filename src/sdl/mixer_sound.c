@@ -167,6 +167,9 @@ static void MidiSoundfontPath_Onchange(void)
 static CV_PossibleValue_t midiplayer_cons_t[] = {
 	{1,    "Spessasynth"},
 	{2,     "Native"},
+	{3,     "WebAudioTinySynth"},
+	{4,     "GvbvdxxMIDI"},
+	{5,     "libadljs"},
 	{0,               NULL}
 };
 consvar_t cv_midiplayer = CVAR_INIT ("midiplayer", "Spessasynth" /*MIDI_OPNMIDI*/, CV_CALL|CV_NOINIT|CV_SAVE, midiplayer_cons_t, Midiplayer_Onchange);
@@ -831,9 +834,9 @@ musictype_t I_SongType(void)
 	else if (is_web_midi_active)
 	{
 		if (cv_midiplayer.value != 2) {
-			return MU_MID_EX;
-		} else {
 			return MU_MID;
+		} else {
+			return MU_MID_EX;
 		}
 	}
 	#endif

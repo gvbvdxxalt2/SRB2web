@@ -246,6 +246,9 @@ async function initGame() {
   IDBFS = getIDBFS();
   var FS = getFS();
 
+  loaderContent.textContent = "Initializing MIDI Synth...";
+  SRB2WebMidi.startSRB2WebMidi(Module);
+
   await downloadAndSaveAssets();
 
   loaderContent.textContent = "SRB2 is starting...";
@@ -269,8 +272,6 @@ async function initGame() {
     }
 
     console.log("SyncFS done", err);
-
-    new SRB2WebMidi(Module);
 
     //Give some breathing room for the sync to complete before starting the game, seems to help with stability on some browsers.
     setTimeout(() => {
@@ -409,18 +410,43 @@ window.StartedMainLoopCallback = function () {
   }, 500);
 
   // Add click listener after canvas is shown
-  gameCanvasContainer.addEventListener("click", () => {
+  gameCanvasContainer.addEventListener("click", (event) => {
     //console.log("Canvas clicked, locking mouse");
-    LockMouse();
+    event.stopPropagation();
+    if (touchState.ingameTouch) {
+      return;
+    }
+    if (didStart) {
+      Module.ccall("lock_mouse", null, [], []);
+      gameCanvasContainer.focus();
+      try{
+        if (document.pointerLockElement !== gameCanvasContainer) {
+          document.exitPointerLock();
+        }
+      }catch(e){}
+      if (gameCanvasContainer.requestPointerLock) {
+        setTimeout(() => {
+          try {
+            gameCanvasContainer.requestPointerLock().catch((e) => {});
+          } catch (e) {
+            console.warn("Mouse lock request failed: ", e);
+          }
+        },10);
+      }
+    }
   });
 
   // Add mousemove listener for manual mouse delta handling
   document.addEventListener("mousemove", (e) => {
+    if (!didStart) {
+      return;
+    }
     if (document.pointerLockElement === gameCanvasContainer) {
       Module.ccall("SRB2_AddMouseDelta", "void", ["number", "number"], [
         Math.round(e.movementX),
         Math.round(e.movementY),
       ]);
+      e.stopPropagation(); //Stop game from sending its own events.
     }
   });
 
@@ -454,20 +480,6 @@ window.addEventListener("resize", () => {
 });
 
 var LockMouse = () => {
-  if (touchState.ingameTouch) {
-    return;
-  }
-  if (didStart) {
-    Module.ccall("lock_mouse", null, [], []);
-    gameCanvasContainer.focus();
-    if (gameCanvasContainer.requestPointerLock) {
-      try {
-        gameCanvasContainer.requestPointerLock().catch((e) => {});
-      } catch (e) {
-        console.warn("Mouse lock request failed: ", e);
-      }
-    }
-  }
 };
 
 var UnlockMouse = (force = false) => {
@@ -489,7 +501,6 @@ var CaptureFullscreenKey = (e) => {
   if (e instanceof KeyboardEvent && e.key === "F11") e.stopPropagation();
 };
 
-window.addEventListener("mousedown", LockMouse, false);
 document.addEventListener("pointerlockchange", (_) => UnlockMouse(), false);
 document.addEventListener(
   "mousedown",
@@ -654,6 +665,23 @@ window.addEventListener('error', (event) => {
   // Example alert incorporating the stack trace (or first few lines)
   doDisplayError(`Uncaught JS Error: ${event.message}\n\nStack Trace:\n${stackTrace || 'No stack available'}`);
 }, true);
+window.addEventListener('unhandledrejection', (event) => {
+  // event.reason usually holds the Error object or thrown value
+  const errorObj = event.reason;
+  const stackTrace = errorObj && errorObj.stack ? errorObj.stack : null;
+  const errorMessage = errorObj && errorObj.message ? errorObj.message : String(errorObj);
+
+  const errorData = {
+    message: errorMessage,
+    stack: stackTrace
+  };
+
+  // Log the promise rejection to the console
+  console.error('Captured Unhandled Promise Rejection:', errorData);
+
+  // Display the error using your helper function
+  doDisplayError(`Unhandled Promise Rejection: ${errorMessage}\n\nStack Trace:\n${stackTrace || 'No stack available'}`);
+});
 
 Module.selectRenderCanvas = function (useWebGL, width, height) {
   var activeCanvas = useWebGL ? gameCanvasGL : gameCanvasSoftware;
@@ -671,6 +699,8 @@ Module.selectRenderCanvas = function (useWebGL, width, height) {
   }
   Module.canvas = activeCanvas;
   
+  Module.canvas.requestPointerLock = () => {return Promise.resolve();};
+
   return "#canvas";
 };
 

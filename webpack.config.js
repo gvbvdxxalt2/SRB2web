@@ -38,6 +38,12 @@ module.exports = {
     allowedHosts: "all",
     port: (+require("process").env.PORT) || 3000,
     client: false,
+    static: {
+      directory: path.join(__dirname, 'node-modules','.webpack-dev-server'),
+    },
+    devMiddleware: {
+      writeToDisk: true, // Forces webpack to output files to your physical disk folder
+    },
   },
   cache: {
     type: "filesystem",

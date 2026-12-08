@@ -2,6 +2,11 @@
 # yarn lockfile v1
 
 
+"@breezystack/lamejs@^1.2.7":
+  version "1.2.7"
+  resolved "https://registry.yarnpkg.com/@breezystack/lamejs/-/lamejs-1.2.7.tgz#c4779f7f0b6b685da675ebbaaff85e52187a51ad"
+  integrity sha512-6wc7ck65ctA75Hq7FYHTtTvGnYs6msgdxiSUICQ+A01nVOWg6rqouZB8IdyteRlfpYYiFovkf67dIeOgWIUzTA==
+
 "@discoveryjs/json-ext@^0.6.1":
   version "0.6.3"
   resolved "https://registry.npmjs.org/@discoveryjs/json-ext/-/json-ext-0.6.3.tgz"
@@ -1597,6 +1602,11 @@ launch-editor@^2.6.1:
     picocolors "^1.1.1"
     shell-quote "^1.8.3"
 
+libadlmidi-js@^2.2.0:
+  version "2.2.0"
+  resolved "https://registry.yarnpkg.com/libadlmidi-js/-/libadlmidi-js-2.2.0.tgz#2aa24d5c3d6ad83d0009cc02d80b20db8f496726"
+  integrity sha512-JZsRmZ1IeUeOOldMz7oZkKgN/B+iqVYt72kStPE5lWGw6juq8YHpUmtoHPLU8pBd75pIV6XbG2IGQGm7P6i2xA==
+
 lie@~3.3.0:
   version "3.3.0"
   resolved "https://registry.npmjs.org/lie/-/lie-3.3.0.tgz"
@@ -2547,6 +2557,11 @@ wbuf@^1.1.0, wbuf@^1.7.3:
   integrity sha512-O84QOnr0icsbFGLS0O3bI5FswxzRr8/gHwWkDlQFskhSPryQXvrTMxjxGP4+iWYoauLoBvfDpkrOauZ+0iZpDA==
   dependencies:
     minimalistic-assert "^1.0.0"
+
+webaudio-tinysynth@^1.1.3:
+  version "1.1.3"
+  resolved "https://registry.yarnpkg.com/webaudio-tinysynth/-/webaudio-tinysynth-1.1.3.tgz#7fd90fbc0a0d70d2211a468e5ff30df1a700fa86"
+  integrity sha512-ez+2R6GU0KHZ28wcZHxkbSCXGiSYybhyyTr6+WblTm/rOBfhqsNLbzdiNlZz5I0x/KLOHQUNl/75hZyGpoUJdQ==
 
 webpack-cli@^6.0.1:
   version "6.0.1"

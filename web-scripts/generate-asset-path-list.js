@@ -22,7 +22,7 @@ function scanWebAssets(directory) {
             var relativeDirectory = path.relative(WEB_ASSETS, directory);
             assetPathList.push({
                 url: path.join("assets/", relativePath),
-                filename: isZipMode ? undefined : relativePath,
+                filename: relativePath,
                 zip: isZipMode ? true : undefined,
                 outDir: isZipMode ? relativeDirectory : undefined
             });
