@@ -3,9 +3,10 @@
  *   for the Web port.
  */
 
-const DEBUGUTIL = true;
+const DEBUGUTIL = false;
 
 const path = require("path");
+const fs = require("fs");
 const CopyWebpackPlugin = require("copy-webpack-plugin");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const webpack = require("webpack");
@@ -27,6 +28,17 @@ const WEB_CONSTANTS = {
 };
 
 const HTML_TEMPLATE_PATH = "./html-template/template.html"; //Relative to LAUNCHER_SRC
+
+const PRIVATE_RELAY_PATH = path.join(__dirname, "./.private-relays");
+
+
+var PRIVATE_RELAYS = [];
+var hasPrivateRelays = fs.existsSync(PRIVATE_RELAY_PATH);
+if (hasPrivateRelays) {
+  var _file = ""+fs.readFileSync(PRIVATE_RELAY_PATH);
+  var _relayPaths = _file.split("\n").map((r) => r.trim()).filter((r) => !!r);
+  PRIVATE_RELAYS = _relayPaths;
+}
 
 try {
   require("fs").rmSync(BUILD_PATH, { recursive: true });
@@ -94,6 +106,7 @@ module.exports = {
   plugins: [
     new webpack.DefinePlugin({
       'WEB_CONSTANTS': JSON.stringify(WEB_CONSTANTS),
+      'PRIVATE_RELAYS': JSON.stringify(PRIVATE_RELAYS),
     }),
     new webpack.ProvidePlugin({
       process: 'process/browser',

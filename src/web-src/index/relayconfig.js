@@ -23,7 +23,10 @@ var usedRelay = 0;
 var relayEnabled = true;
 
 function getPublicHosts() {
+  var privateRelays = PRIVATE_RELAYS;
   return [
+    ...(privateRelays.map((r) => {return {host:r,name:"Private: "+r};})), //Provided in webpack.config.js
+
     {
       host: "srb2web-lan.gvbvdxx.me",
       name: "Public server 1",
