@@ -1,0 +1,7 @@
+{
+  "name": "libgme",
+  "version": "0.6.3",
+  "port-version": 1,
+  "description": "Video game music file emulation/playback library",
+  "dependencies": ["vcpkg-cmake", "vcpkg-cmake-config"]
+}
