@@ -262,7 +262,7 @@ function getHostButton(hostClicked) {
             src: "images/icons/wifi.svg",
             className: "refreshIcon",
           },
-          "Host public netgame (Public)",
+          "Host netgame (Public)",
         ],
       },
     ],
@@ -290,7 +290,7 @@ function getHostUnlistedButton(onclickHandler) {
             src: "images/icons/wifi.svg",
             className: "refreshIcon",
           },
-          "Host public netgame (Unlisted)",
+          "Host netgame (Unlisted)",
         ],
       },
     ]
@@ -401,15 +401,27 @@ async function launchToNetgame(game) {
   });
 }
 
-async function launchToHost() {
-  var confirmed = await dialog.confirm(`Launch game to host public netgame?`+
-    "\nTip: If you want to host an unlisted netgame, launch the game normally and use Multiplayer > Internet/LAN."+
-    "\nThe console (press `) will display your netgame's IP for others to join."
-  );
+async function launchToManualNetgame(game) {
+  var netgameIP = await dialog.prompt(`Enter direct address [TIP: Press the console button to see the address. Must be on same relay server]`);
+  if (!netgameIP) return;
+
+  closePublicList();
+  startGame({
+    ...getDisplayOptions(),
+    joinURL: netgameIP,
+  });
+}
+
+async function launchToHost(isPublic) {
+  var confirmed = await dialog.confirm(`Launch game to host a netgame?`);
   if (!confirmed) return;
 
   closePublicList();
-  net.enablePublic();
+  if (isPublic) {
+    net.enablePublic();
+  } else {
+    net.disablePublic();
+  }
   startGame({
     ...getDisplayOptions(),
     host: true,
@@ -453,7 +465,9 @@ function displayPublicGames(games, selectedURL) {
         className: "publicGameSeparator",
       },
       getReloadButton(loadPublicList),
-      getHostButton(launchToHost),
+      getHostButton(() => launchToHost(true)),
+      getHostUnlistedButton(() => launchToHost(false)),
+      getManualJoinButton(launchToManualNetgame),
       {
         element: "div",
         className: "publicGameSeparator",
@@ -469,7 +483,7 @@ function displayPublicGames(games, selectedURL) {
         },
         {
           element: "span",
-          textContent: "Click \"Host public netgame\" to host one yourself! It's simple as one click!"
+          textContent: "Click \"Host netgame\" to host one yourself! It's simple as one click!"
         }
       ],
     ),
@@ -568,7 +582,7 @@ function displayPublicGames(games, selectedURL) {
                     height: "32px",
                     objectFit: "contain",
                   },
-                  src: "images/wifi.svg",
+                  src: "images/icons/wifi.svg",
                 },
                 {
                   element: "span",

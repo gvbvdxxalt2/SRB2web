@@ -271,7 +271,7 @@ function refreshFileList(keepSelectList = false) {
                         element: "img",
                         src: isDir ? IMAGES.FOLDER : (
                           FILE_ICON_TYPES[getFileExtension(fileName)] ||
-                          "images/icons/filemanager/file.svg"
+                          "images/icons/filemanager/file.png"
                         )
                     }
                   ],
@@ -583,7 +583,7 @@ function showDropdownMenu(e) {
           children: [
             {
               element: "img",
-              src: "images/icons/filemanager/layout.svg"
+              src: "images/icons/filemanager/layout.png"
             }
           ]
         },
@@ -963,7 +963,7 @@ function showFileDropdownMenu(e, fullPath, isDir, fileName) {
           children: [
             {
               element: "img",
-              src: "images/icons/filemanager/download.svg"
+              src: "images/icons/filemanager/download.png"
             }
           ]
         },
@@ -1003,7 +1003,7 @@ function showFileDropdownMenu(e, fullPath, isDir, fileName) {
           children: [
             {
               element: "img",
-              src: "images/icons/filemanager/zip.svg"
+              src: "images/icons/filemanager/download.png"
             }
           ]
         },
