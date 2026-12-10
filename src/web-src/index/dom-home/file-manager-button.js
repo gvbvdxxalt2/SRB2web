@@ -1,3 +1,5 @@
+var FILE_IMAGES = require("../../filemanager/images.js");
+
 module.exports = [
   {
     element: "a",
@@ -6,7 +8,7 @@ module.exports = [
     children: [
       {
         element: "img",
-        src: "images/folder.svg",
+        src: FILE_IMAGES.FOLDER,
         style: {
           height: "32px",
         },

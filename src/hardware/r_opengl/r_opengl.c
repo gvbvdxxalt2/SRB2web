@@ -1143,33 +1143,43 @@ EXPORT void HWRAPI(ClearMipMapCache) (void)
 // Dimensions are screen_width * screen_height.
 EXPORT void HWRAPI(ReadScreenTexture) (int tex, UINT8 *dst_data)
 {
-	INT32 i;
-	int dst_stride = screen_width * 3; // stride between rows of image data
-	GLubyte*top = (GLvoid*)dst_data, *bottom = top + dst_stride * (screen_height - 1);
-	GLubyte *row;
-	row = malloc(dst_stride);
-	if (!row) return;
-	// at the time this function is called, generic2 can be found drawn on the framebuffer
-	// if some other screen texture is needed, draw it to the framebuffer
-	// and draw generic2 back after reading the framebuffer.
-	// this hack is for some reason **much** faster than the simple solution of using glGetTexImage.
-	if (tex != HWD_SCREENTEXTURE_GENERIC2)
-		DrawScreenTexture(tex, NULL, 0);
-	pglPixelStorei(GL_PACK_ALIGNMENT, 1);
-	pglReadPixels(0, 0, screen_width, screen_height, GL_RGBA, GL_UNSIGNED_BYTE, dst_data);
-	if (tex != HWD_SCREENTEXTURE_GENERIC2)
-		DrawScreenTexture(HWD_SCREENTEXTURE_GENERIC2, NULL, 0);
-	// Flip image upside down.
-	// In other words, convert OpenGL's "bottom->top" row order into "top->bottom".
-	for(i = 0; i < screen_height/2; i++)
-	{
-		memcpy(row, top, dst_stride);
-		memcpy(top, bottom, dst_stride);
-		memcpy(bottom, row, dst_stride);
-		top += dst_stride;
-		bottom -= dst_stride;
-	}
-	free(row);
+    int x, y;
+    int rgba_stride = screen_width * 4;
+    int rgb_stride = screen_width * 3;
+    
+    // Allocate a temporary buffer for WebGL's required RGBA format
+    GLubyte *rgba_data = malloc(rgba_stride * screen_height);
+    if (!rgba_data) return;
+
+    if (tex != HWD_SCREENTEXTURE_GENERIC2)
+        DrawScreenTexture(tex, NULL, 0);
+
+    pglPixelStorei(GL_PACK_ALIGNMENT, 1);
+    
+    // Safely read into our temporary RGBA buffer (4 bytes/pixel)
+    pglReadPixels(0, 0, screen_width, screen_height, GL_RGBA, GL_UNSIGNED_BYTE, rgba_data);
+
+    if (tex != HWD_SCREENTEXTURE_GENERIC2)
+        DrawScreenTexture(HWD_SCREENTEXTURE_GENERIC2, NULL, 0);
+
+    // Flip upside down AND convert RGBA -> RGB directly into dst_data.
+    // This avoids buffer overflows because dst_data is sized for 3 bytes/pixel.
+    for (y = 0; y < screen_height; y++)
+    {
+        // OpenGL reads bottom-to-top, so we map bottom rows of rgba_data to top rows of dst_data
+        GLubyte *src_row = rgba_data + (screen_height - 1 - y) * rgba_stride;
+        UINT8 *dst_row = dst_data + y * rgb_stride;
+
+        for (x = 0; x < screen_width; x++)
+        {
+            dst_row[x * 3 + 0] = src_row[x * 4 + 0]; // Red
+            dst_row[x * 3 + 1] = src_row[x * 4 + 1]; // Green
+            dst_row[x * 3 + 2] = src_row[x * 4 + 2]; // Blue
+            // Alpha channel (src_row[x * 4 + 3]) is dropped to fit 24-bit RGB
+        }
+    }
+
+    free(rgba_data);
 }
 
 
@@ -1278,7 +1288,7 @@ EXPORT void HWRAPI(Draw2DLine) (F2DCoord * v1,
 
 static void Clamp2D(GLenum pname)
 {
-	pglTexParameteri(GL_TEXTURE_2D, pname, GL_CLAMP); // fallback clamp
+	//pglTexParameteri(GL_TEXTURE_2D, pname, GL_CLAMP); // fallback clamp
 	pglTexParameteri(GL_TEXTURE_2D, pname, GL_CLAMP_TO_EDGE);
 }
 
@@ -1974,7 +1984,7 @@ static void PreparePolygon(FSurfaceInfo *pSurf, FOutVector *pOutVerts, FBITFIELD
 	if ((PolyFlags & PF_Corona) && (oglflags & GLF_NOZBUFREAD))
 		PolyFlags &= ~(PF_NoDepthTest|PF_Corona);
 
-	SetBlend(PolyFlags);    //TODO: inline (#pragma..)
+	SetBlend(PolyFlags);
 
 	if (pSurf)
 	{
@@ -2014,65 +2024,71 @@ static void PreparePolygon(FSurfaceInfo *pSurf, FOutVector *pOutVerts, FBITFIELD
 		}
 	}
 
-	// this test is added for new coronas' code (without depth buffer)
-	// I think I should do a separate function for drawing coronas, so it will be a little faster
-	if (PolyFlags & PF_Corona) // check to see if we need to draw the corona
+	if (PolyFlags & PF_Corona)
 	{
 		FUINT i;
 		FUINT j;
 
-		//rem: all 8 (or 8.0f) values are hard coded: it can be changed to a higher value
 		GLfloat     buf[8][8];
 		GLfloat    cx, cy, cz;
 		GLfloat    px = 0.0f, py = 0.0f, pz = -1.0f;
 		GLfloat     scalef = 0.0f;
 
 		GLubyte c[4];
-
 		float alpha;
 
-		cx = (pOutVerts[0].x + pOutVerts[2].x) / 2.0f; // we should change the coronas' ...
-		cy = (pOutVerts[0].y + pOutVerts[2].y) / 2.0f; // ... code so its only done once.
+		cx = (pOutVerts[0].x + pOutVerts[2].x) / 2.0f;
+		cy = (pOutVerts[0].y + pOutVerts[2].y) / 2.0f;
 		cz = pOutVerts[0].z;
 
-		// I dont know if this is slow or not
 		GLProject(cx, cy, cz, &px, &py, &pz);
-		//GL_DBG_Printf("Projection: (%f, %f, %f)\n", px, py, pz);
 
-		if ((pz <  0.0l) ||
-			(px < -8.0l) ||
-			(py < viewport[1]-8.0l) ||
-			(px > viewport[2]+8.0l) ||
-			(py > viewport[1]+viewport[3]+8.0l))
+		if ((pz <  0.0f) ||
+			(px < -8.0f) ||
+			(py < viewport[1]-8.0f) ||
+			(px > viewport[2]+8.0f) ||
+			(py > viewport[1]+viewport[3]+8.0f))
 			return;
 
-		// the damned slow glReadPixels functions :(
-		pglReadPixels((INT32)px-4, (INT32)py, 8, 8, GL_DEPTH_COMPONENT, GL_FLOAT, buf);
-		//GL_DBG_Printf("DepthBuffer: %f %f\n", buf[0][0], buf[3][3]);
+		INT32 read_x = (INT32)px - 4;
+		INT32 read_y = (INT32)py;
 
-		for (i = 0; i < 8; i++)
-			for (j = 0; j < 8; j++)
-				scalef += (pz > buf[i][j]+0.00005f) ? 0 : 1;
+		// Safely check if the 8x8 block is entirely within the viewport bounds
+		// to prevent WebGL INVALID_VALUE validation errors and crashes.
+		if (read_x >= viewport[0] && read_y >= viewport[1] &&
+			read_x + 8 <= viewport[0] + viewport[2] &&
+			read_y + 8 <= viewport[1] + viewport[3])
+		{
+			pglPixelStorei(GL_PACK_ALIGNMENT, 1);
+			pglReadPixels(read_x, read_y, 8, 8, GL_DEPTH_COMPONENT, GL_FLOAT, buf);
 
-		// quick test for screen border (not 100% correct, but looks ok)
+			for (i = 0; i < 8; i++)
+				for (j = 0; j < 8; j++)
+					scalef += (pz > buf[i][j]+0.00005f) ? 0 : 1;
+
+			scalef /= 64.0f;
+		}
+		else
+		{
+			// Near screen border / out of safe bounds: bypass depth read safely
+			scalef = 1.0f;
+		}
+
+		// quick test for screen border
 		if (px < 4) scalef -= (GLfloat)(8*(4-px));
 		if (py < viewport[1]+4) scalef -= (GLfloat)(8*(viewport[1]+4-py));
 		if (px > viewport[2]-4) scalef -= (GLfloat)(8*(4-(viewport[2]-px)));
 		if (py > viewport[1]+viewport[3]-4) scalef -= (GLfloat)(8*(4-(viewport[1]+viewport[3]-py)));
 
-		scalef /= 64;
-		//GL_DBG_Printf("Scale factor: %f\n", scalef);
-
 		if (scalef < 0.05f)
 			return;
 
-		// GLubyte c[4];
 		c[0] = pSurf->PolyColor.s.red;
 		c[1] = pSurf->PolyColor.s.green;
 		c[2] = pSurf->PolyColor.s.blue;
 
 		alpha = byte2float[pSurf->PolyColor.s.alpha];
-		alpha *= scalef; // change the alpha value (it seems better than changing the size of the corona)
+		alpha *= scalef;
 		c[3] = (unsigned char)(alpha * 255);
 		pglColor4ubv(c);
 	}

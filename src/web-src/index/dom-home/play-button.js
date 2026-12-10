@@ -5,7 +5,7 @@ module.exports = [
     children: [
       {
         element: "img",
-        src: "images/play.svg",
+        src: "images/icons/play.svg",
         style: {
           height: "32px",
         },

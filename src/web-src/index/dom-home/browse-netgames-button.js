@@ -5,7 +5,7 @@ module.exports = [
     children: [
       {
         element: "img",
-        src: "images/wifi.svg",
+        src: "images/icons/wifi.svg",
         style: {
           height: "32px",
         },

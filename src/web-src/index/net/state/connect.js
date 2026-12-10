@@ -1,7 +1,8 @@
 var { getWebsocketURL, getHttpURL, PLACEHOLDER_IP } = require("./util.js");
 var ErrorCodes = require("./errors.js");
 var attachSRB2 = require("../attach.js");
-var peer = require("simple-peer");
+var peer = require("./simple-peer.js");
+var PEERCONFIG = require("./rtc-peerconfig.js");
 var {encodeBatch,decodeBatch} = require("./batch-encoder.js");
 
 class ConnectState {
@@ -124,11 +125,7 @@ class ConnectState {
       initiator: false,
       trickle: true,
       config: this.rtcConfig,
-      channelConfig: {
-        ordered: false,          // Do NOT wait for missing packets
-        maxRetransmits: 0,       // Do NOT try to resend lost packets
-        priority: 'high'         // Hints to the browser to prioritize this traffic
-      }
+      ...PEERCONFIG,
     });
     this.peer.on("error", () => {});
     this.peer.on("signal", (data) => {

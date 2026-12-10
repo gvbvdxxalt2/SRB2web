@@ -3,16 +3,16 @@ var dialog = require("../dialog.js");
 var SRB2WebRelayProtocol = require("./net/version.js");
 
 class RelayOption {
-  static FETCHING_IMG = "images/loading.gif";
+  static FETCHING_IMG = "images/relay/loading.gif";
   static FETCHING_TEXT = "Loading...";
 
-  static ONLINE_IMG = "images/green.png";
+  static ONLINE_IMG = "images/relay/green.png";
   static ONLINE_TEXT = "Online!";
 
-  static OFFLINE_IMG = "images/red.png";
+  static OFFLINE_IMG = "images/relay/red.png";
   static OFFLINE_TEXT = "Offline.";
 
-  static OUTDATED_IMG = "images/outdatedrelay.png";
+  static OUTDATED_IMG = "images/relay/outdatedrelay.png";
   static OUTDATED_TEXT = "Outdated version.";
 
   static async relayAddDialog() {

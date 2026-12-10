@@ -6,6 +6,6 @@ module.exports = [
       height: "160px",
       objectFit: "contain",
     },
-    src: "images/srb2logo.png",
+    src: "images/launcher/logo.png",
   },
 ];

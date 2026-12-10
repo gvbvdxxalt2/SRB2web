@@ -259,13 +259,69 @@ function getHostButton(hostClicked) {
         children: [
           {
             element: "img",
-            src: "images/wifi.svg",
+            src: "images/icons/wifi.svg",
             className: "refreshIcon",
           },
-          "Host public netgame",
+          "Host public netgame (Public)",
         ],
       },
     ],
+  };
+}
+
+function getHostUnlistedButton(onclickHandler) {
+  return {
+    element: "div",
+    className: "publicNetgameItem",
+    onclick: onclickHandler,
+    children: [
+      {
+        element: "div",
+        style: {
+          display: "flex",
+          fontSize: "32px",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: "4px"
+        },
+        children: [
+          {
+            element: "img",
+            src: "images/icons/wifi.svg",
+            className: "refreshIcon",
+          },
+          "Host public netgame (Unlisted)",
+        ],
+      },
+    ]
+  };
+}
+
+function getManualJoinButton(onclickHandler) {
+  return {
+    element: "div",
+    className: "publicNetgameItem",
+    onclick: onclickHandler,
+    children: [
+      {
+        element: "div",
+        style: {
+          display: "flex",
+          fontSize: "32px",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: "4px"
+        },
+        children: [
+          {
+            element: "img",
+            src: "images/icons/wifi.svg",
+            className: "refreshIcon",
+          },
+          "Manual join",
+        ],
+      },
+    ]
   };
 }
 
@@ -287,7 +343,7 @@ function getReloadButton(reload) {
         children: [
           {
             element: "img",
-            src: "images/refresh.svg",
+            src: "images/icons/refresh.svg",
             className: "refreshIcon",
           },
           "Refresh",

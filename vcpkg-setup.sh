@@ -1,5 +1,9 @@
 #!/bin/bash
 
+cd libs/vcpkg
+git pull
+cd ../..
+
 # Check if vcpkg is already bootstrapped
 if [ -f "./libs/vcpkg/vcpkg" ] || [ -f "./libs/vcpkg/vcpkg.exe" ]; then
     echo "vcpkg already bootstrapped, skipping bootstrap."

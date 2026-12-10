@@ -13,7 +13,7 @@ module.exports = [
         children: [
           {
             element: "img",
-            src: "images/loading.gif",
+            src: "images/relay/loading.gif",
             className: "netgameLoadingListsImg",
           },
           "Loading...",

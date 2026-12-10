@@ -271,7 +271,7 @@ function refreshFileList(keepSelectList = false) {
                         element: "img",
                         src: isDir ? IMAGES.FOLDER : (
                           FILE_ICON_TYPES[getFileExtension(fileName)] ||
-                          "images/file.svg"
+                          "images/icons/filemanager/file.svg"
                         )
                     }
                   ],
@@ -512,7 +512,7 @@ function showDropdownMenu(e) {
             children: [
               {
                 element: "img",
-                src: "images/selectall.svg"
+                src: "images/icons/filemanager/selectall.svg"
               }
             ]
           },
@@ -536,7 +536,7 @@ function showDropdownMenu(e) {
             children: [
               {
                 element: "img",
-                src: "images/paste.svg"
+                src: "images/icons/filemanager/paste.svg"
               }
             ]
           },
@@ -560,7 +560,7 @@ function showDropdownMenu(e) {
             children: [
               {
                 element: "img",
-                src: "images/paste-move.svg"
+                src: "images/icons/filemanager/paste-move.svg"
               }
             ]
           },
@@ -583,7 +583,7 @@ function showDropdownMenu(e) {
           children: [
             {
               element: "img",
-              src: "images/layout.svg"
+              src: "images/icons/filemanager/layout.svg"
             }
           ]
         },
@@ -675,7 +675,7 @@ function showDropdownMenu(e) {
             children: [
               {
                 element: "img",
-                src: "images/upload.svg"
+                src: "images/icons/filemanager/upload.svg"
               }
             ]
           },
@@ -860,7 +860,7 @@ function showFileDropdownMenu(e, fullPath, isDir, fileName) {
           children: [
             {
               element: "img",
-              src: "images/upload.svg"
+              src: "images/icons/filemanager/upload.svg"
             }
           ]
         },
@@ -909,7 +909,7 @@ function showFileDropdownMenu(e, fullPath, isDir, fileName) {
           children: [
             {
               element: "img",
-              src: "images/rename.svg"
+              src: "images/icons/filemanager/rename.svg"
             }
           ]
         },
@@ -963,7 +963,7 @@ function showFileDropdownMenu(e, fullPath, isDir, fileName) {
           children: [
             {
               element: "img",
-              src: "images/download.svg"
+              src: "images/icons/filemanager/download.svg"
             }
           ]
         },
@@ -1003,7 +1003,7 @@ function showFileDropdownMenu(e, fullPath, isDir, fileName) {
           children: [
             {
               element: "img",
-              src: "images/zip.svg"
+              src: "images/icons/filemanager/zip.svg"
             }
           ]
         },
