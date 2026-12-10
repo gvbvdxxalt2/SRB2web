@@ -8,6 +8,7 @@ else
 fi
 
 cd libs/vcpkg
+git fetch
 git pull
 cd ../..
 

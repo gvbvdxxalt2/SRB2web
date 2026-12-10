@@ -1,6 +1,3 @@
-[submodule "libs/vcpkg"]
-	path = libs/vcpkg
-	url = https://github.com/microsoft/vcpkg
 [submodule "emsdk"]
 	path = emsdk
 	url = https://github.com/emscripten-core/emsdk.git
