@@ -2,6 +2,7 @@ var { getWebsocketURL, PLACEHOLDER_IP } = require("./util.js");
 var ErrorCodes = require("./errors.js");
 var attachSRB2 = require("../attach.js");
 var SimplePeer = require("simple-peer");
+var {encodeBatch,decodeBatch} = require("./batch-encoder.js");
 
 class ListenChannel {
   constructor(parent, id, ip, rtcConfig, wsId) {
@@ -14,11 +15,47 @@ class ListenChannel {
     this.isOpen = false;
     this.socketOpen = true;
     this.peer = null;
+    this.firstNetGet = false;
     this.removeWsConnection = () => {}; //Added in by listen.js
+    
+    this.messageBatch = [];
+    this.messagesBatched = 0;
 
     this.init();
 
     console.log(`[Relay ListenChannel]: Handling connection IP: ${ip} ID: ${id} Websocket ID: ${wsId}`);
+  }
+
+  netGetHandle() {
+    if (this.firstNetGet) {
+      return;
+    }
+    this.firstNetGet = true;
+    queueMicrotask(() => {
+      this.firstNetGet = false;
+
+      if (this.isOpen) {
+        var messages = this.messageBatch;
+        if (messages.length == 0) {
+          messages.length = 0;
+          return;
+        }
+        this.messageBatch = [];
+
+        this.messagesBatched = messages.length;
+
+        var encodedBatch = encodeBatch(messages);
+        this.sendToRTC(encodedBatch);
+      }
+    });
+  }
+
+  handleBatchedData(encodedBatch) {
+    var messages = decodeBatch(encodedBatch);
+
+    for (var message of messages) {
+      this.handleData(message);
+    }
   }
 
   wsclosed() {
@@ -106,10 +143,14 @@ class ListenChannel {
     });
 
     this.peer.on("data", (data) => {
-      if (_this.ondata) { //this is added by listen.js
-        _this.ondata(data);
-      }
+      _this.handleBatchedData(data);
     });
+  }
+
+  handleData(data) {
+    if (this.ondata) {
+      this.ondata(data);
+    }
   }
 
   handleClose() {
@@ -143,6 +184,13 @@ class ListenChannel {
   }
 
   send(data) { //recieving message from srb2.
+    if (this.isOpen && this.peer) {
+      this.messageBatch.push(data);
+      return;
+    }
+  }
+
+  sendToRTC(data) {
     if (this.isOpen && this.peer) {
       try {
         this.peer.send(data);

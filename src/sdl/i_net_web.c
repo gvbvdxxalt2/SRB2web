@@ -69,6 +69,7 @@ extern int SRB2_CloseSocket(void);
 extern int SRB2_GetPort(void);
 extern int SRB2_InitNetwork(void);
 extern int SRB2_ConnectTo(const char* addr, char* port);
+extern void SRB2_NetGetHandler(void);
 
 typedef struct {
     unsigned int host;    
@@ -202,6 +203,8 @@ void SRB2_NetworkClosed(int relay_id) {
 // -----------------------------------------------------------------------
 static boolean NET_Get(void)
 {
+    SRB2_NetGetHandler();
+    
     if (queue_head == queue_tail) {
         doomcom->remotenode = -1;
         return false;

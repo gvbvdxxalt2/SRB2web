@@ -1529,14 +1529,13 @@ static SDL_bool Impl_CreateContext(void)
 
 		#ifdef EMSCRIPTEN
 				setenv("LIBGL_GL", "21", 1);
-				//setenv("LIBGL_VERSION", "1.3", 1);
 				setenv("LIBGL_ES", "2", 1);
 				setenv("LIBGL_USEVBO", "0", 1);
 				setenv("LIBGL_BATCH", "0", 1);
 				setenv("LIBGL_NPOT", "2", 1);
 				setenv("LIBGL_AUTOMIPMAP", "3", 1);
 				setenv("LIBGL_FB", "0", 1);
-				setenv("LIBGL_SPRITE", "1", 1);
+				setenv("LIBGL_SPRITE", "0", 1); // <-- Change to "0" (Disable gl4es sprite hacking)
 				setenv("LIBGL_TEXREMAP", "1", 1);
 				setenv("LIBGL_ACCEL", "1", 1);
 				setenv("LIBGL_FINISH", "0", 1);

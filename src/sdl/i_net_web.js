@@ -35,6 +35,12 @@ mergeInto(LibraryManager.library, {
     }
     return 5029; // Default port
   },
+  SRB2_NetGetHandler: function () {
+    if (window.SRB2WebNet && window.SRB2WebNet.OnNetGet) {
+      return window.SRB2WebNet.OnNetGet();
+    }
+    return;
+  },
 
 
   //This is a bit off topic to this file, but it works here anyways.

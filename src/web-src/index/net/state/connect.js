@@ -2,6 +2,7 @@ var { getWebsocketURL, getHttpURL, PLACEHOLDER_IP } = require("./util.js");
 var ErrorCodes = require("./errors.js");
 var attachSRB2 = require("../attach.js");
 var peer = require("simple-peer");
+var {encodeBatch,decodeBatch} = require("./batch-encoder.js");
 
 class ConnectState {
   static createConnectURL(wsHost, { address, port }) {
@@ -21,6 +22,7 @@ class ConnectState {
   }
 
   constructor(wsHost, { address, port }) {
+    window.connectState = this;
     this.connect = true;
     this.address = address;
     this.port = port;
@@ -32,7 +34,43 @@ class ConnectState {
     this.peer = null;
     this.socket = null;
     this.rtcConfig = null;
+    this.messageBatch = [];
+    this.messagesBatched = 0;
+
     this.initWebsocket();
+  }
+
+  netGetHandle() {
+    if (this.firstNetGet) {
+      return;
+    }
+    this.firstNetGet = true;
+    queueMicrotask(() => {
+      this.firstNetGet = false;
+
+      if (this.isOpen) {
+        var messages = this.messageBatch;
+        if (messages.length == 0) {
+          messages.length = 0;
+          return;
+        }
+        this.messageBatch = [];
+
+        this.messagesBatched = messages.length;
+
+        var encodedBatch = encodeBatch(messages);
+        this.sendToRTC(encodedBatch);
+      }
+    });
+  }
+
+
+  handleBatchedData(encodedBatch) {
+    var messages = decodeBatch(encodedBatch);
+
+    for (var message of messages) {
+      this.handleData(message);
+    }
   }
 
   initWebsocket() {
@@ -134,9 +172,14 @@ class ConnectState {
       _this.isOpen = false;
       console.log(`[Relay ConnectState]: Peer connection closed.`);
     });
-    this.peer.on("data", (data) => { //send straight to SRB2.
-      attachSRB2.emitPacket(data, 0, PLACEHOLDER_IP);
+    this.peer.on("data", (data) => { 
+      _this.handleBatchedData(data);
     });
+  }
+
+  handleData(data) {
+    //send straight to SRB2.
+    attachSRB2.emitPacket(data, 0, PLACEHOLDER_IP);
   }
 
   handleOpen() {
@@ -167,16 +210,27 @@ class ConnectState {
     };
 
     attachSRB2.onpacket = this.handleSRB2Packet.bind(this);
+    attachSRB2.onnetget = this.handleSRB2Get.bind(this);
+  }
+
+  handleSRB2Get() {
+    if (this.isOpen) {
+      this.netGetHandle();
+    }
   }
 
   handleSRB2Packet(data) {
     if (this.isOpen) {
+      this.messageBatch.push(data);
+      return;
+    }
+  }
+
+  sendToRTC(data) {
+    if (this.isOpen) {
       try {
         this.peer.send(data);
       } catch (e) {}
-      return;
-    } else {
-      this.initialQueue.push(data);
     }
   }
 

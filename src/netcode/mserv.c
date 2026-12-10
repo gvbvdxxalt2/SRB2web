@@ -126,14 +126,19 @@ msg_server_t *GetShortServersList(INT32 room, int id)
     memset(server_list, 0, (NUM_LIST_SERVER + 1) * sizeof *server_list);
 
 #ifdef EMSCRIPTEN
-    // 1. Trigger the Webpack JS function via the EM_JS bridge
-    CONS_Printf(M_GetText("Connecting to relayed master server..."));
+    // Trigger the JS fetch/request function
     SRB2_RequestServerList();
 
-    // 2. Return whatever we currently have in memory.
+    // If we have populated data ready in memory, copy it over
     if (ms_ServerList)
     {
-        memcpy(server_list, ms_ServerList, NUM_LIST_SERVER * sizeof(msg_server_t));
+        int i = 0;
+        while (i < NUM_LIST_SERVER && ms_ServerList[i].header.buffer[0] == 1)
+        {
+            server_list[i] = ms_ServerList[i];
+            i++;
+        }
+        server_list[i].header.buffer[0] = 0; // Terminate list
     }
     return server_list;
 #else
@@ -163,8 +168,44 @@ INT32 GetRoomsList(boolean hosting, int id)
 
     // Room 0: All
     room_list[i].id = 1; 
-    strncpy(room_list[i].name, "THIS DOESN'T WORK", 63);
-    strncpy(room_list[i].motd, "Please use the relay server option in the launcher (home page) for hosting and joining public netgames.", 255);
+    strncpy(room_list[i].name, "All", 63);
+    strncpy(room_list[i].motd, "Pretty self explainatory", 255);
+    
+    I_lock_mutex(&m_menu_mutex);
+    MP_RoomMenu[i+1].text = room_list[i].name;
+    roomIds[i] = room_list[i].id;
+    MP_RoomMenu[i+1].status = IT_STRING|IT_CALL;
+    I_unlock_mutex(m_menu_mutex);
+
+    // Room 1: All
+    i = 1;
+    room_list[i].id = 2; 
+    strncpy(room_list[i].name, "No Addons", 63);
+    strncpy(room_list[i].motd, "SRB2web servers with no addons. Recommended for lower end computers", 255);
+    
+    I_lock_mutex(&m_menu_mutex);
+    MP_RoomMenu[i+1].text = room_list[i].name;
+    roomIds[i] = room_list[i].id;
+    MP_RoomMenu[i+1].status = IT_STRING|IT_CALL;
+    I_unlock_mutex(m_menu_mutex);
+
+    // Room 2: All
+    i = 2;
+    room_list[i].id = 3; 
+    strncpy(room_list[i].name, "Modded gameplay", 63);
+    strncpy(room_list[i].motd, "SRB2web servers with addons. Recommended for higher end computers.", 255);
+    
+    I_lock_mutex(&m_menu_mutex);
+    MP_RoomMenu[i+1].text = room_list[i].name;
+    roomIds[i] = room_list[i].id;
+    MP_RoomMenu[i+1].status = IT_STRING|IT_CALL;
+    I_unlock_mutex(m_menu_mutex);
+
+    // Room 3: All
+    i = 3;
+    room_list[i].id = 4; 
+    strncpy(room_list[i].name, "Hangout & Chat", 63);
+    strncpy(room_list[i].motd, "Where you can talk to people without having to focus mainly on the gameplay.", 255);
     
     I_lock_mutex(&m_menu_mutex);
     MP_RoomMenu[i+1].text = room_list[i].name;
@@ -424,14 +465,25 @@ EMSCRIPTEN_KEEPALIVE void SRB2_AddServerToList(const char *address, const char *
 }
 
 EMSCRIPTEN_KEEPALIVE void SRB2_FinishServerList(void) {
-    if (ms_ServerList) { free(ms_ServerList); ms_ServerList = NULL; }
+    if (ms_ServerList) { 
+        free(ms_ServerList); 
+        ms_ServerList = NULL; 
+    }
     
+    // Allocate space for max servers + 1 for the null/zero terminator
     size_t allocSize = (NUM_LIST_SERVER + 1) * sizeof(msg_server_t);
     ms_ServerList = (msg_server_t *)malloc(allocSize);
     
     if (ms_ServerList) {
         memset(ms_ServerList, 0, allocSize);
-        memcpy(ms_ServerList, web_server_buffer, web_server_count * sizeof(msg_server_t));
+        
+        if (web_server_count > 0) {
+            memcpy(ms_ServerList, web_server_buffer, web_server_count * sizeof(msg_server_t));
+        }
+        
+        // CRITICAL: Explicitly set the list terminator header to 0 so the game stops reading
+        ms_ServerList[web_server_count].header.buffer[0] = 0;
+        
         CONS_Printf("Web: Loaded %d servers.\n", web_server_count);
     }
 }

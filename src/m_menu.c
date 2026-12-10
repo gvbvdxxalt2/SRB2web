@@ -11473,8 +11473,8 @@ static void M_ConnectMenuModChecks(INT32 choice)
 	// okay never mind we want to COMMUNICATE to the player pre-emptively instead of letting them try and then get confused when it doesn't work
 
 	#ifdef EMSCRIPTEN
-		M_StartMessage(M_GetText("Public netgames are available in the SRB2 web launcher.\n\nTo access them, please refresh this page or select 'Quit Game' from the main menu,\nthen use the 'Join/host a public netgame' button."),NULL,MM_NOTHING);
-		return;
+		//M_StartMessage(M_GetText("Public netgames are available in the SRB2 web launcher.\n\nTo access them, please refresh this page or select 'Quit Game' from the main menu,\nthen use the 'Join/host a public netgame' button."),NULL,MM_NOTHING);
+		//return;
 	#endif
 
 	if (modifiedgame)

@@ -40,6 +40,12 @@ class SRB2WebNet {
     }
     return 0;
   }
+
+  static OnNetGet() {
+    if (attach.onnetget) {
+      attach.onnetget();
+    }
+  }
 }
 window.SRB2WebNet = SRB2WebNet;
 
@@ -88,6 +94,23 @@ attach.getServerInfo = function () {
       Module.ccall("SRB2_GetServerInfo", "void", [], []);
     } catch (e) {}
   });
+};
+
+window.SRB2RequestServerList = function () {
+    // 1. Clear any existing cache
+    Module.ccall('SRB2_ClearServerList', null, [], []);
+
+    // 2. Add your custom servers one by one
+    // Parameters: address, name, version, players, maxplayers, ping, gametype (room ID)
+    Module.ccall(
+        'SRB2_AddServerToList', 
+        null, 
+        ['string', 'string', 'string', 'number', 'number', 'number', 'number'], 
+        ['127.0.0.1:5029', 'My Web Server', '2.2.10', 1, 32, 15, 1]
+    );
+
+    // 3. Finalize and push them into the engine's active list buffer
+    Module.ccall('SRB2_FinishServerList', null, [], []);
 };
 
 module.exports = attach;
