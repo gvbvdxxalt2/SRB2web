@@ -1,8 +1,8 @@
-![Sonic Robo Blast 2](./src/web-static/images/srb2logo.png)
+![Sonic Robo Blast 2](./src/web-static/images/launcher/logo.png)
 
 # Sonic Robo Blast 2 Web (SRB2web)
 
-_**Web Version: 2.2.15**_
+_**SRB2 Version: 2.2.15**_
 
 [Sonic Robo Blast 2](https://srb2.org/) is a 3D Sonic the Hedgehog fangame based on a modified version of [Doom Legacy](http://doomlegacy.sourceforge.net/).
 
