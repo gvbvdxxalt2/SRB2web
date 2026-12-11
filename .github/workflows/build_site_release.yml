@@ -3,25 +3,46 @@ name: Build and Release SRB2Web Launcher
 on:
   push:
     branches:
-      - master # Triggers the action when you push to the main branch
-  workflow_dispatch: # Allows you to manually click a "Run workflow" button in GitHub
+      - master 
+    paths:
+      - 'src/**'
+      - 'web-assets/**'
+      - 'CMakeLists.txt'
+      - 'vcpkg.json'
+      - 'vcpkg-ports/**'
+      - '*.sh'
+      - 'package.json'
+      - '.github/workflows/**'
+  workflow_dispatch: 
 
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
     
-    # Required permission to allow the action to create a release
     permissions:
       contents: write 
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Required to fetch git history for tag comparison
+
+      - name: Cache vcpkg downloads and packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            libs/vcpkg/downloads
+            libs/vcpkg/buildtrees
+            libs/vcpkg/packages
+          key: ${{ runner.os }}-vcpkg-${{ hashFiles('vcpkg.json', 'vcpkg-ports/**') }}
+          restore-keys: |
+            ${{ runner.os }}-vcpkg-
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20' # Change this if you require a different Node version
+          node-version: '20'
 
       - name: Build to Emscripten WASM, then webpack via Node.JS
         run: |
@@ -29,20 +50,36 @@ jobs:
           ./setup-build.sh
           npm install
           npm run build
-        
+
+      - name: Check for Code Changes Since Last Tag
+        id: check-changes
+        run: |
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          if [ -z "$LAST_TAG" ]; then
+            echo "changes=true" >> $GITHUB_ENV
+          else
+            # Check if source/build files changed since the last tag
+            CHANGED_FILES=$(git diff --name-only $LAST_TAG HEAD)
+            if [ -n "$CHANGED_FILES" ]; then
+              echo "changes=true" >> $GITHUB_ENV
+            else
+              echo "changes=false" >> $GITHUB_ENV
+            fi
+          fi
+
       - name: Generate Release Version (Date-based)
-        id: versioning
-        # Creates a tag like v2026.02.23-1 (Date + GitHub Run Number to ensure uniqueness)
+        if: env.changes == 'true'
         run: |
           DATE_TAG="v$(date +'%Y.%m.%d')-${{ github.run_number }}"
           echo "TAG_NAME=$DATE_TAG" >> $GITHUB_ENV
 
       - name: Zip the Webpack output
+        if: env.changes == 'true'
         run: |
-          # Zips the folder contents so it can be uploaded as a single asset
           zip -r SRB2web-site.zip web-build/
 
       - name: Create GitHub Release
+        if: env.changes == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG_NAME }}
