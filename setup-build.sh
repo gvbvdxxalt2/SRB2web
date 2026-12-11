@@ -2,7 +2,7 @@
 set -e
 
 # 1. Setup vcpkg folder
-if [ -d "libs/vcpkg/.git" ]; then
+if [ -d "libs/vcpkg/packages" ]; then
     echo "vcpkg folder exists."
 else
     git clone https://github.com/microsoft/vcpkg libs/vcpkg
