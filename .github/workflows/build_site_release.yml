@@ -23,12 +23,13 @@ jobs:
         with:
           node-version: '20' # Change this if you require a different Node version
 
-      - name: Install dependencies and build
+      - name: Build to Emscripten WASM, then webpack via Node.JS
         run: |
+          sudo apt install git cmake build-essential python3
+          ./setup-build.sh
           npm install
           npm run build
-        # This assumes your build script outputs to the 'launcher-dist' folder
-
+        
       - name: Generate Release Version (Date-based)
         id: versioning
         # Creates a tag like v2026.02.23-1 (Date + GitHub Run Number to ensure uniqueness)
