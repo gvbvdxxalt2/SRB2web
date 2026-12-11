@@ -36,15 +36,24 @@ class ConnectState {
     this.socket = null;
     this.rtcConfig = null;
     this.messageBatch = [];
+    this.messageBatchIncoming = [];
     this.messagesBatched = 0;
 
     this.initWebsocket();
   }
 
   netGetHandle() {
+    if (this.messageBatchIncoming.length > 0) {
+      for (var message of this.messageBatchIncoming) {
+        this.handleData(message);
+      }
+      this.messageBatchIncoming = [];
+    }
+
     if (this.firstNetGet) {
       return;
     }
+
     this.firstNetGet = true;
     queueMicrotask(() => {
       this.firstNetGet = false;
@@ -70,7 +79,7 @@ class ConnectState {
     var messages = decodeBatch(encodedBatch);
 
     for (var message of messages) {
-      this.handleData(message);
+      this.messageBatchIncoming.push(message);
     }
   }
 

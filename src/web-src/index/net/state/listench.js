@@ -20,17 +20,71 @@ class ListenChannel {
     this.removeWsConnection = () => {}; //Added in by listen.js
     
     this.messageBatch = [];
+    this.messageBatchIncoming = [];
     this.messagesBatched = 0;
 
     this.init();
 
+    //this.debugLogic();
+
     console.log(`[Relay ListenChannel]: Handling connection IP: ${ip} ID: ${id} Websocket ID: ${wsId}`);
   }
 
+  debugLogic() {
+    let lastBytesSent = 0;
+    let lastTimestamp = performance.now();
+
+    function monitorPeerNetwork(peer) {
+      peer.getStats((err, reports) => {
+        if (err || !reports) return;
+
+        let currentBytesSent = 0;
+        let currentRTT = 0;
+
+        reports.forEach(report => {
+          // Data channel stats hold cumulative bytes sent
+          if (report.type === 'data-channel' && report.bytesSent !== undefined) {
+            currentBytesSent += report.bytesSent;
+          }
+          
+          // Transport or candidate-pair stats hold round-trip time (RTT)
+          if ((report.type === 'transport' || report.type === 'candidate-pair') && 
+              report.currentRoundTripTime !== undefined) {
+            currentRTT = report.currentRoundTripTime; // in seconds
+          }
+        });
+
+        const now = performance.now();
+        const timeElapsed = (now - lastTimestamp) / 1000; // seconds
+
+        if (timeElapsed > 0 && lastBytesSent > 0) {
+          const byteDelta = currentBytesSent - lastBytesSent;
+          const kbps = ((byteDelta * 8) / 1000) / timeElapsed;
+
+          console.log(`[WebRTC Stats] Send Rate: ${kbps.toFixed(1)} kbps | RTT: ${(currentRTT * 1000).toFixed(1)} ms`);
+        }
+
+        lastBytesSent = currentBytesSent;
+        lastTimestamp = now;
+      });
+    }
+
+    // Run every 1 second
+    setInterval(() => monitorPeerNetwork(this.peer), 1000);
+  }
+
   netGetHandle() {
+    if (this.messageBatchIncoming.length > 0) {
+      for (var message of this.messageBatchIncoming) {
+        this.handleData(message);
+      }
+      this.messageBatchIncoming = [];
+    }
+
     if (this.firstNetGet) {
       return;
     }
+
     this.firstNetGet = true;
     queueMicrotask(() => {
       this.firstNetGet = false;
@@ -55,7 +109,7 @@ class ListenChannel {
     var messages = decodeBatch(encodedBatch);
 
     for (var message of messages) {
-      this.handleData(message);
+      this.messageBatchIncoming.push(message);
     }
   }
 
