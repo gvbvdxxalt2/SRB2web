@@ -125,6 +125,9 @@ static void HWR_SetTransformAiming(FTransform *trans, player_t *player, boolean 
 // Returns true if shaders can be used.
 boolean HWR_UseShader(void)
 {
+	#ifdef EMSCRIPTEN
+	return false; //Too laggy for everyone
+	#endif
 	return (cv_glshaders.value && gl_shadersavailable);
 }
 
