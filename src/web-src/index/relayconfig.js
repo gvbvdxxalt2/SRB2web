@@ -28,7 +28,7 @@ function getPublicHosts() {
     ...(privateRelays.map((r) => {return {host:r,name:"Private: "+r};})), //Provided in webpack.config.js
 
     {
-      host: "srb2web-relay.gvbvdxx.me",
+      host: "srb2web-lan.gvbvdxx.me",
       name: "Gvbvdxx.me Relay server",
     },
     {
@@ -36,7 +36,7 @@ function getPublicHosts() {
       name: "Bonto.page Relay server",
     },
     {
-      host: "srb2web-relay.onrender.com",
+      host: "srb2web-lan.onrender.com",
       name: "Onrender.com Relay server",
     },
   ];
